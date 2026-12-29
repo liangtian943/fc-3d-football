@@ -27,29 +27,71 @@ button:active{background:#159a6c}button.big{background:#b80f22cc;width:72px;heig
 #menu h2{margin:0 0 4px}#menu .row{display:flex;gap:10px}
 #menu button.sel{background:#159a6c}
 canvas.confetti{position:absolute;inset:0;z-index:8;pointer-events:none}
+
+/* ===== 横屏优先 ===== */
+:root{--btn:min(15vh,72px);--joy:min(30vh,138px)}
+#joystick{width:var(--joy);height:var(--joy);left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom))}
+#stick{width:42%;height:42%;left:29%;top:29%}
+#actions{right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));grid-template-columns:repeat(3,var(--btn));gap:min(1.6vh,10px)}
+#actions button{width:var(--btn);height:var(--btn);font-size:min(2.6vh,13px);line-height:1.25}
+#actions button.big{width:calc(var(--btn)*1.08);height:calc(var(--btn)*1.08)}
+#hud{top:max(8px,env(safe-area-inset-top))}
+#stamina{top:calc(max(8px,env(safe-area-inset-top)) + 52px)}
+#hint{top:calc(max(8px,env(safe-area-inset-top)) + 68px)}
+#topBtns{top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}
+#powerWrap{bottom:calc(var(--joy) + 34px)}
+@media (orientation:landscape) and (max-height:500px){
+ #hud .team{padding:5px 10px;font-size:13px}#score{font-size:18px}#clock{font-size:10px}
+ #stamina{top:46px;width:120px}#hint{top:58px;font-size:11px;padding:4px 10px}
+ #banner h1{font-size:44px}
+}
+/* ===== 实况足球转播风 ===== */
+#hud{left:max(10px,env(safe-area-inset-left));transform:none;background:linear-gradient(90deg,#0b3fa8,#0a2a6e 70%,#101418);border-radius:4px;padding:7px 16px 7px 12px;gap:12px;align-items:center;color:#fff;letter-spacing:1px}
+#hud .abbr{font-size:15px;font-weight:900}#hud .abbr.redAbbr{color:#ffb3b3}
+#hud #score{font-size:19px}#hud #clock{font-size:13px;color:#fff;background:#0006;padding:2px 8px;border-radius:3px}
+#stamina{top:auto;left:max(24px,env(safe-area-inset-left));bottom:calc(var(--joy) + 30px);transform:none;width:min(24vh,138px)}
+#hint{top:calc(max(8px,env(safe-area-inset-top)) + 46px);left:max(10px,env(safe-area-inset-left));transform:none}
+#actions{grid-template-columns:repeat(2,var(--btn));grid-template-rows:repeat(2,var(--btn))}
+#actions button{background:#ffffff2e;border:1.5px solid #ffffff90;backdrop-filter:blur(2px);text-shadow:0 1px 3px #000}
+#actions button.big{background:#e3343455}
+#radar{position:absolute;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(34vw,230px);height:min(15vh,86px);z-index:5;background:#0a3d1e99;border:1.5px solid #ffffffaa;border-radius:6px;pointer-events:none}
+#banner{pointer-events:none}
+#banner .celBtns{display:flex;gap:14px;margin-top:18px;pointer-events:auto}
+#banner .celBtns button{width:auto;height:auto;border-radius:10px;padding:12px 26px;font-size:15px;background:#0b3fa8dd}
+#banner .celBtns button:last-child{background:#159a6cdd}
+@media (orientation:landscape) and (max-height:500px){#stamina{top:auto}#hint{top:50px}#radar{height:64px;width:190px}}
+#rotate{display:none;position:fixed;inset:0;z-index:50;background:#07140d;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
+#rotate .phone{width:52px;height:88px;border:3px solid #ffd75e;border-radius:10px;animation:rot 1.6s ease-in-out infinite}
+#rotate h2{margin:0;font-size:22px}#rotate p{margin:0;color:#cfe3d4;font-size:14px;line-height:1.6}
+#rotate button{width:auto;height:auto;border-radius:12px;padding:13px 22px;background:#159a6c;font-size:15px}
+@keyframes rot{0%,25%{transform:rotate(0)}65%,100%{transform:rotate(90deg)}}
+@media (orientation:portrait){#rotate{display:flex}}
 </style></head><body>
 <div id="game"></div>
-<div id="hud"><div class="team blue">蓝队 YOU</div><div class="mid"><div id="score">0 : 0</div><div id="clock">00:00 · 上半场</div></div><div class="team red">红队 CPU</div></div>
+<div id="hud"><span class="abbr">BLU</span><span id="score">0 - 0</span><span class="abbr redAbbr">RED</span><span id="clock">00:00 · 上半场</span></div>
 <div id="stamina"><div id="staminaBar"></div></div>
 <div id="powerWrap"><div id="powerBar"></div></div>
-<div id="hint">蓝队控制 · 寻找进攻机会</div>
-<div id="topBtns"><button id="cameraBtn">视角</button><button id="pauseBtn">暂停</button></div>
+<div id="hint">转播视角 · 防守时传球=换人 射门=铲球 冲刺=逼抢</div>
+<div id="topBtns"><button id="fsBtn">横屏</button><button id="cameraBtn">视角</button><button id="pauseBtn">暂停</button></div>
 <div id="joystick"><div id="stick"></div></div>
+<canvas id="radar" width="230" height="86"></canvas>
 <div id="actions">
-<button data-action="shoot" class="big">射门</button><button data-action="pass">传球</button>
-<button data-action="through">直塞</button><button data-action="sprint">冲刺</button>
-<button data-action="tackle">抢断</button><button data-action="switch">换人</button>
+<button data-action="through">直传球</button><button data-action="shoot" class="big">射门</button>
+<button data-action="pass">传球</button><button data-action="sprint">冲刺</button>
 </div>
-<div id="banner"><h1 id="bannerTitle">GOAL!</h1><p id="bannerSub"></p></div>
+<div id="banner"><h1 id="bannerTitle">GOAL!</h1><p id="bannerSub"></p><div class="celBtns"><button id="skipCel">跳过 ⏭</button><button id="doCel">庆祝 🎉</button></div></div>
 <div id="menu"><h2 id="menuTitle">暂停</h2><p id="menuSub" style="color:#ccc;margin:0"></p>
 <div class="row"><span style="align-self:center;font-size:13px">难度</span>
 <button data-diff="0">简单</button><button data-diff="1" class="sel">普通</button><button data-diff="2">困难</button></div>
 <div class="row"><button id="resumeBtn">继续比赛</button><button id="restartBtn">重新开始</button></div></div>
+<div id="rotate"><div class="phone"></div><h2>请横屏玩</h2><p>把手机横过来，球场和摇杆按钮按横屏排布<br>点下面按钮可全屏并锁定横屏（浏览器支持时）</p><button id="rotateBtn">横屏全屏</button></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 // ===== 场景 =====
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x87b8d4);scene.fog=new THREE.Fog(0x87b8d4,90,200);
 const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,320);
+let camScale=1;
+function fitCamera(){const a=innerWidth/innerHeight;camera.aspect=a;camera.fov=a>=1.7?50:a>=1.35?56:a>=1?64:74;camScale=a>=1.7?1:a>=1.35?1.12:a>=1?1.3:1.55;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -62,6 +104,20 @@ for(let s of[-1,1]){const stand=new THREE.Mesh(new THREE.BoxGeometry(116,9,8),ne
 stand.position.set(0,4.5,s*43);scene.add(stand);
 const crowd=new THREE.Mesh(new THREE.PlaneGeometry(114,6),new THREE.MeshBasicMaterial({color:0x5a7ba6}));
 crowd.position.set(0,6,s*38.9);crowd.rotation.y=s>0?Math.PI:0;scene.add(crowd);}
+// 广告牌（看台前一圈）
+(function(){const ads=['FC 3D FOOTBALL','青岛 · 海边','雪慢下来','实况足球','高考加油','BLU vs RED'];
+const mk=(txt,bg)=>{const c=document.createElement('canvas');c.width=512;c.height=64;const x=c.getContext('2d');
+x.fillStyle=bg;x.fillRect(0,0,512,64);x.fillStyle='#fff';x.font='900 34px Arial';x.textAlign='center';x.fillText(txt,256,44);
+return new THREE.CanvasTexture(c);};
+const bgs=['#0b3fa8','#0a7a5c','#b80f22','#123','#7a4a0a','#0b3fa8'];
+for(let s of[-1,1])for(let i=0;i<6;i++){
+const b=new THREE.Mesh(new THREE.BoxGeometry(17,1.7,.4),
+new THREE.MeshBasicMaterial({map:mk(ads[i],bgs[i])}));
+b.position.set(-42.5+i*17,.85,s*36.8);if(s<0)b.rotation.y=Math.PI;scene.add(b);}
+for(let s of[-1,1])for(let i=0;i<3;i++){
+const b=new THREE.Mesh(new THREE.BoxGeometry(.4,1.7,17),
+new THREE.MeshBasicMaterial({map:mk(ads[(i+2)%6],bgs[(i+3)%6])}));
+b.position.set(s*54,.85,-20+i*20);scene.add(b);}})();
 // 球场
 const grass=new THREE.Mesh(new THREE.PlaneGeometry(112,74),new THREE.MeshStandardMaterial({color:0x258347}));
 grass.rotation.x=-Math.PI/2;grass.receiveShadow=true;scene.add(grass);
@@ -114,8 +170,18 @@ FORM.forEach((f,i)=>{const p=createPlayer(0x1478ed,i+1,i===0);p.position.set(f[0
 p.userData.home.set(f[0],0,f[1]);p.userData.role=['gk','def','def','mid','fwd'][i];scene.add(p);blue.push(p);
 const r=createPlayer(0xe33434,i+1,i===0);r.position.set(-f[0],0,-f[1]);
 r.userData.home.set(-f[0],0,-f[1]);r.userData.role=p.userData.role;scene.add(r);red.push(r);});
+// 球员名标签
+const NAMES={blue:['门将·阿海','后卫·大山','后卫·铁柱','中场·小风','前锋·田亮'],
+red:['门将·老K','后卫·阿虎','后卫·石头','中场·阿杰','前锋·CR9']};
+[...blue,...red].forEach((p,i)=>{const team=i<5?'blue':'red';
+const c=document.createElement('canvas');c.width=256;c.height=56;const x=c.getContext('2d');
+x.fillStyle=team==='blue'?'rgba(11,63,168,.82)':'rgba(184,15,34,.82)';
+x.beginPath();x.roundRect(28,6,200,44,10);x.fill();
+x.fillStyle='#fff';x.font='bold 27px Arial';x.textAlign='center';x.fillText(NAMES[team][i%5],128,39);
+const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));
+sp.scale.set(4.6,1,1);sp.position.y=4.35;p.add(sp);p.userData.name=NAMES[team][i%5];});
 // 指示圈
-const ring=new THREE.Mesh(new THREE.RingGeometry(1.05,1.3,40),new THREE.MeshBasicMaterial({color:0xffd75e,side:THREE.DoubleSide,transparent:true,opacity:.95}));
+const ring=new THREE.Mesh(new THREE.RingGeometry(1.05,1.3,40),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:.98}));
 ring.rotation.x=-Math.PI/2;ring.position.y=.05;scene.add(ring);
 const passRing=new THREE.Mesh(new THREE.RingGeometry(.8,1,32),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:.55}));
 passRing.rotation.x=-Math.PI/2;passRing.position.y=.05;passRing.visible=false;scene.add(passRing);
@@ -136,7 +202,7 @@ let active=blue[4],possession=blue[4],score=[0,0],seconds=0,half=1,paused=false,
 let camMode=0,charge=0,charging=false,sprinting=false,diff=1,celebrating=0,aiTimer=0,passTarget=null;
 const DIFF=[{ai:.55,press:5.2,gk:.32,err:.5},{ai:.4,press:6.2,gk:.5,err:.3},{ai:.28,press:7.2,gk:.68,err:.16}];
 const HALF_LEN=90; // 每半场90秒
-const joy={x:0,y:0},keys={};const clockT=new THREE.Clock();
+const joy={x:0,y:0},keys={};let shootMode='',passStart=0,passStartY=0,passKind='',tackleStart=0,pressing=false,lastSprintTap=0,skillUntil=0;const clockT=new THREE.Clock();
 const hintEl=document.querySelector('#hint');let hintTimer=0;
 function hint(t,sec=2.5){hintEl.textContent=t;hintTimer=sec;}
 const closest=(team,t,skipGK)=>team.filter(p=>!(skipGK&&p.userData.role==='gk'))
@@ -157,33 +223,37 @@ while(dr>Math.PI)dr-=2*Math.PI;while(dr<-Math.PI)dr+=2*Math.PI;p.rotation.y+=dr*
 function kickBall(dir,power,lift,curve){
 P.vel.copy(dir).multiplyScalar(power);P.vel.y=lift;
 P.spin.set(0,curve||0,0);possession=null;passTarget=null;}
-function pickPassTarget(through){
+function pickPassTarget(through,far){
 const mates=blue.filter(p=>p!==possession&&p.userData.role!=='gk');
 const aim=new THREE.Vector3(joy.x||1,0,joy.y).normalize();
 return mates.map(p=>{const to=p.position.clone().sub(ball.position);const dist=to.length();
 const ang=to.clone().normalize().dot(aim);
-const scoreV=ang*2-dist*.02+(through?p.position.x*.03:0);return{p,scoreV};})
+const scoreV=ang*2+(far?dist*.06:-dist*.02)+(through?p.position.x*.03:0);return{p,scoreV};})
 .sort((a,b)=>b.scoreV-a.scoreV)[0].p;}
-function doPass(through){
+function doPass(through,far,lob){
 if(!possession||!blue.includes(possession))return;
-const t=pickPassTarget(through);passTarget=t;
+const t=pickPassTarget(through,far||lob);passTarget=t;
 const lead=through?7:1.2;const dest=t.position.clone();dest.x+=lead;
+if(lob&&ball.position.x>24){dest.set(44,0,0);} // 边路传中进禁区
 const dir=dest.sub(ball.position);const dist=dir.length();dir.normalize();
-kickBall(dir,Math.min(19,7+dist*(through?.85:.62)),through?1.2:.2,0);
-hint(through?'直塞！前插接应':'传球');}
+kickBall(dir,Math.min(21,7+dist*(through?.85:.62)),lob?6.5:through?1.2:.2,0);
+hint(lob?(ball.position.x>24?'传中！':'高吊传球！'):through?'直塞！前插接应':far?'长传找远端队友':'短传近队友');}
 function doShoot(){
 if(!possession||!blue.includes(possession))return;
 const aimZ=THREE.MathUtils.clamp(joy.y*7,-4.4,4.4)+(Math.random()-.5)*(charge>.85?3.2:.8);
 const target=new THREE.Vector3(51,0,aimZ);
 const dir=target.sub(ball.position);dir.y=0;const dist=dir.length();dir.normalize();
-const power=13+charge*13;const lift=2.2+charge*5.5;
-kickBall(dir,power,lift,(joy.y*-1)*charge*26); // 弧线
-hint(charge>.8?'大力抽射！':'射门！');charge=0;charging=false;updatePower();}
+let power=13+charge*13,lift=2.2+charge*5.5,curve=(joy.y*-1)*charge*26;
+if(shootMode==='chip'){power*=.72;lift=8.5+charge*3;}
+if(shootMode==='curl'){curve=(joy.y!==0?-Math.sign(joy.y):1)*(22+charge*30);lift=3+charge*3.5;}
+kickBall(dir,power,lift,curve);
+hint(shootMode==='chip'?'挑射！':shootMode==='curl'?'弧线射门！':charge>.8?'大力抽射！':'射门！');
+charge=0;charging=false;shootMode='';updatePower();}
 function action(type){
 if(paused||over||celebrating>0)return;
 if(type==='switch'){const cands=blue.filter(p=>p.userData.role!=='gk');
 active=possession&&blue.includes(possession)?possession:closest(cands,ball.position);
-hint('切换控制');}
+hint(possession&&red.includes(possession)?'防守换人 · 最近队友':'切换控制');}
 if(type==='pass')doPass(false);
 if(type==='through')doPass(true);
 if(type==='tackle'){
@@ -198,22 +268,40 @@ else hint('上抢！');}
 function updatePower(){const w=document.querySelector('#powerWrap');
 w.style.display=charging?'block':'none';
 document.querySelector('#powerBar').style.width=(charge*100)+'%';}
-// 输入
-document.querySelectorAll('[data-action]').forEach(btn=>{
-const a=btn.dataset.action;
-btn.addEventListener('pointerdown',e=>{e.preventDefault();
-if(a==='sprint'){sprinting=true;return;}
-if(a==='shoot'){if(possession&&blue.includes(possession)){charging=true;charge=0;updatePower();}return;}
-if(a==='pass'||a==='through'){ // 显示箭头预览
-if(possession&&blue.includes(possession)){const t=pickPassTarget(a==='through');
-const dest=t.position.clone();dest.x+=a==='through'?7:1.2;
+// 输入（FC Mobile手势：射门蓄力上滑挑射下滑弧线；传球轻点近/按住远/上滑高吊传中；技巧双击；铲球轻点/按住逼抢）
+function showPassArrow(kind,far){if(!possession||!blue.includes(possession))return;
+const t=pickPassTarget(kind==='through',far);
+const dest=t.position.clone();dest.x+=kind==='through'?7:1.2;
 const dir=dest.clone().sub(ball.position);const len=dir.length();
 arrow.position.copy(ball.position).setY(.4);arrow.setDirection(dir.normalize());
 arrow.setLength(Math.min(len,22),1.8,.9);arrow.visible=true;
-passRing.position.set(t.position.x,.05,t.position.z);passRing.visible=true;}}
+passRing.position.set(t.position.x,.05,t.position.z);passRing.visible=true;}
+document.querySelectorAll('[data-action]').forEach(btn=>{
+const a=btn.dataset.action;let startY=0,startT=0;
+btn.addEventListener('pointerdown',e=>{e.preventDefault();startY=e.clientY;startT=performance.now();
+try{btn.setPointerCapture(e.pointerId);}catch(err){}
+if(a==='sprint'){sprinting=true;if(possession&&red.includes(possession))pressing=true;
+if(startT-lastSprintTap<320&&possession===active){skillUntil=performance.now()+420;
+active.userData.stamina=Math.max(0,active.userData.stamina-.06);hint('技巧过人！');}
+lastSprintTap=startT;return;}
+if(a==='shoot'){if(possession&&red.includes(possession)){action('tackle');return;}if(possession&&blue.includes(possession)){charging=true;charge=0;shootMode='';updatePower();}return;}
+if(a==='pass'&&possession&&red.includes(possession)){action('switch');return;}if(a==='pass'||a==='through'){passKind=a;passStart=startT;passStartY=startY;showPassArrow(a,false);return;}
+if(a==='tackle'){tackleStart=startT;pressing=false;return;}
 action(a);});
-const release=()=>{if(a==='sprint')sprinting=false;
-if(a==='shoot'&&charging)doShoot();
+btn.addEventListener('pointermove',e=>{
+if(a==='shoot'&&charging){const dy=e.clientY-startY;
+shootMode=dy<-42?'chip':dy>42?'curl':'';if(shootMode)hint(shootMode==='chip'?'上滑 · 挑射':'下滑 · 弧线射门');}
+if((a==='pass'||a==='through')&&passKind===a){
+const far=performance.now()-passStart>380||e.clientY-passStartY<-42;
+showPassArrow(a,far);if(far)hint(e.clientY-passStartY<-42?'上滑 · 高吊/传中':'按住 · 找远端队友');}
+if(a==='tackle'&&performance.now()-tackleStart>260){pressing=true;hint('按住逼抢！');}});
+const release=e=>{const dy=(e.clientY||startY)-startY;
+if(a==='sprint'){sprinting=false;pressing=false;}
+if(a==='shoot'&&charging){shootMode=dy<-42?'chip':dy>42?'curl':shootMode;doShoot();}
+if((a==='pass'||a==='through')&&passKind===a){
+const held=performance.now()-passStart;const lob=dy<-42;
+doPass(a==='through',held>380,lob);passKind='';}
+if(a==='tackle'){if(pressing){pressing=false;}else action('tackle');}
 arrow.visible=false;passRing.visible=false;};
 btn.addEventListener('pointerup',release);btn.addEventListener('pointercancel',release);});
 const base=document.querySelector('#joystick'),stick=document.querySelector('#stick');let dragging=false;
@@ -236,7 +324,7 @@ if(e.key.toLowerCase()==='p'||e.key==='Escape')togglePause();});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;
 if(e.key===' '&&charging)doShoot();if(e.key==='Shift')sprinting=false;});
 document.querySelector('#cameraBtn').onclick=()=>{camMode=(camMode+1)%3;
-hint(['跟随视角','转播视角','俯视视角'][camMode]);};
+hint(['转播视角','跟随视角','俯视视角'][camMode]);};
 function togglePause(force){
 if(over&&force===undefined)return;
 paused=force!==undefined?force:!paused;
@@ -266,7 +354,9 @@ lastScorer=team;celebrating=2.6;banner.style.display='flex';
 document.querySelector('#bannerTitle').textContent=team===0?'GOAL!':'红队进球';
 document.querySelector('#bannerTitle').style.color=team===0?'#ffd75e':'#ff8a8a';
 document.querySelector('#bannerSub').textContent=`蓝队 ${score[0]} : ${score[1]} 红队`;
-confetti();hint(team===0?'进球啦！':'丢球了，稳住');}
+confetti();hint(team===0?'进球啦！':'丢球了，稳住');
+const teamArr=team===0?blue:red;
+celebrant=team===0?active:closest(teamArr,ball.position,true);celeJump=0;}
 function confetti(){
 const c=document.createElement('canvas');c.className='confetti';c.width=innerWidth;c.height=innerHeight;
 document.body.appendChild(c);const x=c.getContext('2d');
@@ -395,13 +485,18 @@ ball.position.x=THREE.MathUtils.clamp(ball.position.x,-45,45);
 P.vel.set(0,0,0);possession=closest(ball.position.x>0?red:blue,ball.position,true);
 if(blue.includes(possession))active=possession;}}
 // ===== 主循环 =====
-let lastScorer=0;
+let lastScorer=0,celebrant=null,celeJump=0;
+document.querySelector('#skipCel').onclick=()=>{if(celebrating>0)celebrating=.01;};
+document.querySelector('#doCel').onclick=()=>{celeJump=1;confetti();hint('庆祝！🎉');};
 resetPositions(0);
 function animate(){requestAnimationFrame(animate);
 const rawDt=Math.min(clockT.getDelta(),.04);
 const dt=celebrating>0?rawDt*.35:rawDt; // 进球慢镜回放感
 if(!paused&&!over){
 if(celebrating>0){celebrating-=rawDt;
+if(celebrant&&(celeJump>0||celebrating>1.6)){celebrant.position.y=Math.abs(Math.sin(performance.now()*.008))*1.1;
+celebrant.userData.arms.forEach(a=>a.rotation.z=2.6);}
+if(celebrating<=0&&celebrant){celebrant.position.y=0;celebrant.userData.arms.forEach(a=>a.rotation.z=0);celebrant=null;celeJump=0;}
 if(celebrating<=0){banner.style.display='none';
 resetPositions(score[0]+score[1]>=0?(lastScorer===0?1:0):0);}}
 else{
@@ -419,7 +514,9 @@ const canSprint=sprinting&&st.stamina>.02&&(dx||dz);
 if(canSprint)st.stamina=Math.max(0,st.stamina-.17*dt);
 else st.stamina=Math.min(1,st.stamina+((dx||dz)?.028:.07)*dt);
 const speed=(canSprint?12.6:7.8)*(st.stamina<.25?.8:1);
-movePlayer(active,dx,dz,speed,dt);
+movePlayer(active,dx,dz,performance.now()<skillUntil?speed*1.9:speed,dt);
+if(pressing&&possession&&red.includes(possession)){const d=possession.position.clone().sub(active.position);
+if(d.length()>1.6)movePlayer(active,d.x,d.z,9.5,dt);}
 document.querySelector('#staminaBar').style.width=(st.stamina*100)+'%';
 document.querySelector('#staminaBar').style.background=st.stamina<.25?'#ff5a5a':'linear-gradient(90deg,#37e08b,#b7f04a)';
 aiTeam(dt);
@@ -432,19 +529,51 @@ possession?'红队控球 · 上抢！':'无球 · 抢第二落点';}
 // 指示圈跟随+呼吸
 ring.position.set(active.position.x,.05,active.position.z);
 const pulse=1+Math.sin(performance.now()*.006)*.08;ring.scale.set(pulse,pulse,1);
+// 小地图雷达
+(function(){const rc=document.querySelector('#radar'),rx=rc.getContext('2d');
+window.__drawRadar=()=>{const W=rc.width,H=rc.height;rx.clearRect(0,0,W,H);
+rx.strokeStyle='#ffffffcc';rx.lineWidth=1.5;rx.strokeRect(6,6,W-12,H-12);
+rx.beginPath();rx.moveTo(W/2,6);rx.lineTo(W/2,H-6);rx.stroke();
+rx.beginPath();rx.arc(W/2,H/2,13,0,7);rx.stroke();
+rx.strokeRect(6,H/2-18,26,36);rx.strokeRect(W-32,H/2-18,26,36);
+const px=x=>6+(x+51)/102*(W-12),pz=z=>6+(z+34)/68*(H-12);
+blue.forEach(p=>{rx.fillStyle='#4da3ff';rx.beginPath();rx.arc(px(p.position.x),pz(p.position.z),3.4,0,7);rx.fill();});
+red.forEach(p=>{rx.fillStyle='#ff5a5a';rx.beginPath();rx.arc(px(p.position.x),pz(p.position.z),3.4,0,7);rx.fill();});
+rx.strokeStyle='#fff';rx.lineWidth=2;rx.beginPath();rx.arc(px(active.position.x),pz(active.position.z),6,0,7);rx.stroke();
+rx.fillStyle='#fff';rx.beginPath();rx.arc(px(ball.position.x),pz(ball.position.z),2.6,0,7);rx.fill();};})();
+let radarTick=0;
 // HUD
-document.querySelector('#score').textContent=score.join(' : ');
+document.querySelector('#score').textContent=score.join(' - ');
+if(++radarTick%3===0)window.__drawRadar();
 const mm=String(Math.floor(seconds/60)).padStart(2,'0'),ss=String(Math.floor(seconds%60)).padStart(2,'0');
 document.querySelector('#clock').textContent=`${mm}:${ss} · ${half===1?'上半场':'下半场'}`;
 // 镜头
 let desired,look;
-if(camMode===0){desired=active.position.clone().add(new THREE.Vector3(-15,12.5,15));look=active.position;}
-else if(camMode===1){desired=new THREE.Vector3(ball.position.x*.45,58,62);look=ball.position;}
-else{desired=new THREE.Vector3(0,95,.01);look=new THREE.Vector3(0,0,0);}
-camera.position.lerp(desired,celebrating>0?.03:.06);camera.lookAt(look);
+if(celebrating>0&&celebrant){ // 进球低角度庆祝镜头
+desired=celebrant.position.clone().add(new THREE.Vector3(celebrant.position.x>0?-9:9,2.2,9));
+look=celebrant.position.clone().add(new THREE.Vector3(0,2.2,0));}
+else if(camMode===0){ // 电视转播：高位侧面斜俯，镜头随球横移
+desired=new THREE.Vector3(ball.position.x*.62,33*camScale,47*camScale);
+look=new THREE.Vector3(ball.position.x*.82,0,-2);}
+else if(camMode===1){desired=active.position.clone().add(new THREE.Vector3(-15*camScale,12.5*camScale,15*camScale));look=active.position;}
+else{desired=new THREE.Vector3(0,95*camScale,.01);look=new THREE.Vector3(0,0,0);}
+camera.position.lerp(desired,celebrating>0?.045:.07);camera.lookAt(look);
 renderer.render(scene,camera);}
 
 animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;
-camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+fitCamera();
+addEventListener('resize',fitCamera);
+addEventListener('orientationchange',()=>setTimeout(fitCamera,80));
+async function goLandscape(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen({navigationUI:'hide'});}catch(e){}
+try{await screen.orientation.lock('landscape');}catch(e){}
+setTimeout(fitCamera,80);}
+document.querySelector('#fsBtn').onclick=goLandscape;
+document.querySelector('#rotateBtn').onclick=goLandscape;
+// 竖屏时暂停计时，横过来自动继续（菜单暂停状态不覆盖）
+let portraitPaused=false;
+function checkPortrait(){const portrait=innerHeight>innerWidth;
+if(portrait&&!paused&&!over){portraitPaused=true;paused=true;}
+else if(!portrait&&portraitPaused){portraitPaused=false;paused=false;document.querySelector('#menu').style.display='none';}
+fitCamera();}
+addEventListener('resize',checkPortrait);checkPortrait();
 </script></body></html>
