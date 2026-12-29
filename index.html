@@ -55,7 +55,7 @@ canvas.confetti{position:absolute;inset:0;z-index:8;pointer-events:none}
 #rotate .phone{width:52px;height:88px;border:3px solid #ffd75e;border-radius:10px;animation:rot 1.6s ease-in-out infinite}
 #rotate button{width:auto;height:auto;border-radius:12px;padding:13px 22px;background:#159a6c;font-size:15px}
 @keyframes rot{0%,25%{transform:rotate(0)}65%,100%{transform:rotate(90deg)}}
-@media (orientation:portrait){#rotate{display:flex}.modeGrid{grid-template-columns:1fr}}
+@media (max-width:560px){.modeGrid{grid-template-columns:1fr}}
 @media (orientation:landscape) and (max-height:500px){#hint{top:76px;font-size:11px}#radar{height:64px;width:195px}#banner h1{font-size:44px}.overlay h2{font-size:21px}.modeCard{padding:10px}.modeCard h3{font-size:15px}}
 </style></head><body>
 <div id="game"></div>
@@ -80,7 +80,7 @@ canvas.confetti{position:absolute;inset:0;z-index:8;pointer-events:none}
 <button data-diff="0">简单</button><button data-diff="1" class="sel">普通</button><button data-diff="2">困难</button></div></div>
 <div id="menu" class="overlay"><h2 id="menuTitle">暂停</h2><p id="menuSub"></p>
 <div class="row"><button id="resumeBtn">继续比赛</button><button id="restartBtn">重新开始</button><button id="changeModeBtn">换比赛模式</button></div></div>
-<div id="rotate"><div class="phone"></div><h2>请横屏玩</h2><p>把手机横过来，像实况足球一样踢</p><button id="rotateBtn">横屏全屏</button></div>
+<div id="rotate"><div class="phone"></div><h2>请横屏玩</h2><p>把手机横过来，像实况足球一样踢</p><button id="rotateBtn">横屏全屏</button><button id="rotateSkip" style="background:#ffffff22">我已横屏，继续玩</button></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 /* ================= 比赛模式 ================= */
@@ -661,19 +661,44 @@ else{desired=new THREE.Vector3(0,92*camScale,.01);look=new THREE.Vector3(0,0,0);
 camera.position.lerp(desired,celebrating>0?.045:.07);camera.lookAt(look);
 renderer.render(scene,camera);}
 animate();fitCamera();
-addEventListener('resize',fitCamera);
-addEventListener('orientationchange',()=>setTimeout(fitCamera,80));
-async function goLandscape(){
-try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen({navigationUI:'hide'});}catch(e){}
-try{await screen.orientation.lock('landscape');}catch(e){}
-setTimeout(fitCamera,80);}
-document.querySelector('#fsBtn').onclick=goLandscape;
-document.querySelector('#rotateBtn').onclick=goLandscape;
-let portraitPaused=false;
-function checkPortrait(){const portrait=innerHeight>innerWidth;
+/* 横屏判定：多信号，任一说横屏就算横屏。
+   iOS 应用内网页转屏后容器尺寸常不更新，只看 innerWidth 会误判竖屏，
+   所以同时看 window.orientation（iOS 旧接口）和 screen.orientation。 */
+let rotateDismissed=false,portraitPaused=false;
+function isLandscape(){
+if(rotateDismissed)return true;
+const vw=(window.visualViewport&&visualViewport.width)||innerWidth;
+const vh=(window.visualViewport&&visualViewport.height)||innerHeight;
+if(vw>=vh*0.92)return true; /* 放宽：接近方形也算横屏，不误拦 */
+if(typeof window.orientation==='number'&&Math.abs(window.orientation)===90)return true;
+try{if(screen.orientation&&/landscape/.test(screen.orientation.type))return true;}catch(e){}
+try{if(matchMedia('(orientation: landscape)').matches)return true;}catch(e){}
+return false;}
+function checkPortrait(){
+const portrait=!isLandscape();
+document.querySelector('#rotate').style.display=portrait?'flex':'none';
 if(portrait&&started&&!paused&&!over){portraitPaused=true;paused=true;}
 else if(!portrait&&portraitPaused){portraitPaused=false;paused=false;
 document.querySelector('#menu').style.display='none';}
 fitCamera();}
-addEventListener('resize',checkPortrait);checkPortrait();
+function recheckSoon(){[0,80,300,600].forEach(t=>setTimeout(checkPortrait,t));}
+addEventListener('resize',checkPortrait);
+addEventListener('orientationchange',recheckSoon);
+if(window.visualViewport)visualViewport.addEventListener('resize',checkPortrait);
+try{if(screen.orientation&&screen.orientation.addEventListener)
+screen.orientation.addEventListener('change',recheckSoon);}catch(e){}
+try{const mq=matchMedia('(orientation: landscape)');
+if(mq.addEventListener)mq.addEventListener('change',recheckSoon);}catch(e){}
+setInterval(checkPortrait,500); /* iOS 有时不发事件，轮询兜底，转横屏半秒内消失 */
+async function goLandscape(){
+try{const el=document.documentElement;
+if(!document.fullscreenElement&&el.requestFullscreen)
+await el.requestFullscreen({navigationUI:'hide'});}catch(e){}
+try{if(screen.orientation&&screen.orientation.lock)
+await screen.orientation.lock('landscape');}catch(e){}
+recheckSoon();}
+document.querySelector('#fsBtn').onclick=goLandscape;
+document.querySelector('#rotateBtn').onclick=goLandscape;
+document.querySelector('#rotateSkip').onclick=()=>{rotateDismissed=true;checkPortrait();};
+checkPortrait();
 </script></body></html>
