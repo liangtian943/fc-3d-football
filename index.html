@@ -19,15 +19,15 @@ button{border:1.5px solid #ffffff90;background:#ffffff2b;color:#fff;border-radiu
 button:active{background:#ffffff55}
 #topBtns button{width:auto;height:auto;border-radius:8px;padding:7px 11px;font-size:12px;background:#0007}
 /* 左下摇杆+体力 */
-:root{--btn:min(16vh,74px);--joy:min(31vh,140px)}
+:root{--btn:min(21vh,92px);--joy:min(31vh,140px)}
 #joystick{position:absolute;left:max(20px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));width:var(--joy);height:var(--joy);border-radius:50%;background:radial-gradient(circle,#ffffff14 55%,#ffffff2e);border:2px solid #ffffff70;z-index:6;touch-action:none}
 #stick{position:absolute;width:42%;height:42%;left:29%;top:29%;border-radius:50%;background:radial-gradient(circle at 38% 35%,#fff,#cfd8dc 65%,#90a4ae);box-shadow:0 3px 12px #0009}
 #stick:after{content:"⚽";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--joy)*.2)}
 #stamina{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:calc(var(--joy) + 32px);width:min(25vh,140px);height:7px;background:#0009;border:1px solid #fff6;border-radius:4px;z-index:6;overflow:hidden}
 #staminaBar{height:100%;width:100%;background:linear-gradient(90deg,#37e08b,#b7f04a)}
-/* 右下2x2半透明圆按钮（实况布局） */
-#actions{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,var(--btn));grid-template-rows:repeat(2,var(--btn));gap:min(1.8vh,11px);z-index:6}
-#actions button{width:var(--btn);height:var(--btn);font-size:min(2.7vh,14px)}
+/* 右下双按钮（4399极简：传球/射门） */
+#actions{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,var(--btn));grid-template-rows:var(--btn);gap:min(2.2vh,14px);z-index:6}
+#actions button{width:var(--btn);height:var(--btn);font-size:min(3.4vh,17px);line-height:1.25}#actions button small{display:block;font-size:min(2vh,11px);opacity:.85;font-weight:600}
 #actions button.big{background:#e3343440;width:calc(var(--btn)*1.06);height:calc(var(--btn)*1.06)}
 #powerWrap{position:absolute;bottom:calc(var(--joy) + 44px);left:50%;transform:translateX(-50%);width:190px;height:12px;background:#0009;border:1px solid #fff8;border-radius:7px;z-index:7;display:none;overflow:hidden}
 #powerBar{height:100%;width:0;background:linear-gradient(90deg,#37e08b,#ffd75e,#ff4040)}
@@ -37,7 +37,7 @@ button:active{background:#ffffff55}
 #banner{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;z-index:9;background:radial-gradient(circle,#0000 32%,#0009);pointer-events:none}
 #banner h1{font-size:66px;margin:0;letter-spacing:5px;color:#ffd75e;text-shadow:0 6px 30px #000}
 #banner p{font-size:17px;font-weight:800;text-shadow:0 2px 8px #000}
-#banner .celBtns{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:calc(var(--btn)*2 + 42px);display:flex;flex-direction:column;gap:9px;pointer-events:auto}
+#banner .celBtns{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:calc(var(--btn) + 42px);display:flex;flex-direction:column;gap:9px;pointer-events:auto}
 #banner .celBtns button{width:auto;height:auto;border-radius:4px;padding:11px 22px;font-size:14px;background:#ffffffe8;color:#111;text-shadow:none}
 /* 菜单/模式选择 */
 .overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:13px;background:linear-gradient(180deg,#04101fd9,#041a10e6);z-index:20;padding:18px;text-align:center}
@@ -52,10 +52,10 @@ button:active{background:#ffffff55}
 .modeCard h3{margin:0 0 5px;font-size:18px}.modeCard .vs{font-size:13px;font-weight:800}.modeCard small{color:#d7e6dc;line-height:1.5}
 .kitDot{display:inline-block;width:13px;height:13px;border-radius:50%;border:1.5px solid #fff;vertical-align:-2px;margin-right:5px}
 canvas.confetti{position:absolute;inset:0;z-index:8;pointer-events:none}
-@media (orientation:portrait){:root{--btn:min(16vw,74px);--joy:min(31vw,140px)}
-#actions{gap:min(1.8vw,11px)}#actions button{font-size:min(2.7vw,14px)}
+@media (orientation:portrait){:root{--btn:min(21vw,92px);--joy:min(31vw,140px)}
+#actions{gap:min(2.2vw,14px)}#actions button{font-size:min(3.4vw,17px)}#actions button small{font-size:min(2vw,11px)}
 #stamina{width:min(25vw,140px)}#radar{width:min(33vh,235px);height:min(15vw,88px)}
-#banner .celBtns{bottom:calc(var(--btn)*2 + 42px)}}
+#banner .celBtns{bottom:calc(var(--btn) + 42px)}}
 
 @media (orientation:landscape) and (max-height:500px){#hint{top:76px;font-size:11px}#radar{height:64px;width:195px}#banner h1{font-size:44px}.overlay h2{font-size:21px}.modeCard{padding:10px}.modeCard h3{font-size:15px}}
 </style></head><body>
@@ -64,15 +64,14 @@ canvas.confetti{position:absolute;inset:0;z-index:8;pointer-events:none}
 <div id="hud"><span class="star">★</span><span class="abbr" id="abbrA">RMA</span><span id="score">0 - 0</span><span class="abbr" id="abbrB">BAR</span><span id="clock">00:00</span></div>
 <div id="comp">国家德比 · EL CLÁSICO</div>
 <div id="live"><b>●</b> LIVE</div>
-<div id="hint">选模式开球 · 防守时 传球=换人 射门=铲球</div>
+<div id="hint">选模式开球 · 传球点按短传/长按直塞 · 摇杆推满冲刺 · 防守 传球=换人 射门=铲球</div>
 <div id="topBtns"><button id="dayNightBtn">☀ 白天</button><button id="fsBtn">全屏</button><button id="cameraBtn">视角</button><button id="pauseBtn">暂停</button></div>
 <div id="stamina"><div id="staminaBar"></div></div>
 <div id="powerWrap"><div id="powerBar"></div></div>
 <div id="joystick"><div id="stick"></div></div>
 <canvas id="radar" width="235" height="88"></canvas>
 <div id="actions">
-<button data-action="through">直传球</button><button data-action="shoot" class="big">射门</button>
-<button data-action="pass">传球</button><button data-action="sprint">冲刺</button>
+<button data-action="pass">传球<small>长按直塞</small></button><button data-action="shoot" class="big">射门<small>按住蓄力</small></button>
 </div>
 <div id="banner"><h1 id="bannerTitle">GOAL!</h1><p id="bannerSub"></p>
 <div class="celBtns"><button id="skipCel">跳过</button><button id="doCel">进球庆祝动作</button><button id="respectCel">尊重</button></div></div>
@@ -526,8 +525,8 @@ let active=blue[4],possession=blue[4],score=[0,0],seconds=0,half=1;
 let paused=true,over=false,started=false,camMode=0,charge=0,charging=false,sprinting=false;
 let diff=1,celebrating=0,aiTimer=0,passTarget=null,lastScorer=0,celebrant=null,celeJump=0;
 const DIFF=[{ai:.55,press:5.2,gk:.32,err:.5},{ai:.4,press:6.2,gk:.5,err:.3},{ai:.28,press:7.2,gk:.68,err:.16}];
-const HALF_LEN=90,joy={x:0,y:0,tx:0,ty:0},keys={};
-let shootMode='',passKind='',passStart=0,pressing=false,lastSprintTap=0,skillUntil=0,lastKicker=null,kickAt=0;
+const HALF_LEN=90,joy={x:0,y:0,tx:0,ty:0,rawMag:0},keys={};
+let shootMode='',passKind='',passStart=0,pressing=false,skillUntil=0,lastKicker=null,kickAt=0,passGraceUntil=0,passLongShown=false;
 const clockT=new THREE.Clock(),hintEl=document.querySelector('#hint');let hintTimer=0;
 function hint(t,sec=2.5){hintEl.textContent=t;hintTimer=sec;}
 const closest=(team,t,skipGK)=>team.filter(p=>!(skipGK&&p.userData.role==='gk'))
@@ -595,7 +594,12 @@ return mates.map(p=>{const to=p.position.clone().sub(ball.position);
 const dist=to.length(),ang=to.clone().normalize().dot(aim);
 const space=Math.min(10,closest(red,p.position,true).position.distanceTo(p.position))/10;
 const distScore=far?Math.min(1,dist/28):1-Math.min(1,Math.abs(dist-12)/22);
-return{p,s:ang*.45+space*.35+distScore*.2+(through?p.position.x*.004:0)};})
+let lane=9;for(const r of red){if(r.userData.role==='gk')continue;
+const ab=to,ap=r.position.clone().sub(ball.position);
+const tt=THREE.MathUtils.clamp(ap.dot(ab)/Math.max(1,dist*dist),0,1);
+lane=Math.min(lane,ap.addScaledVector(ab,-tt).length());}
+const laneScore=THREE.MathUtils.clamp((lane-1.2)/5,0,1);
+return{p,s:ang*.4+space*.28+distScore*.17+laneScore*.15+(through?p.position.x*.004:0)};})
 .sort((a,b)=>b.s-a.s)[0].p;}
 function doPass(through,far,lob){
 if(!possession||!blue.includes(possession))return;
@@ -603,7 +607,11 @@ const t=pickPassTarget(through,far||lob);
 const dest=t.position.clone();dest.x+=through?7:1.2;if(t.userData.vel)dest.addScaledVector(t.userData.vel,.35);
 if(lob&&ball.position.x>24)dest.set(44,0,0);
 const dir=dest.sub(ball.position),dist=dir.length();dir.normalize();
-kickBall(dir,Math.min(21,7+dist*(through?.85:.62)),lob?6.5:through?1.2:.2,0);passTarget=t;
+const arrive=through?8:5.5; /* 按距离算初速，到脚边刚好减速，不传过头 */
+const power=Math.min(17.5,Math.max(7.5,Math.sqrt(arrive*arrive+6.8*dist)));
+const pressed=closest(red,ball.position,true).position.distanceTo(ball.position)<2.8;
+kickBall(dir,power,lob?6.5:through?1.2:pressed?1:.2,0);passTarget=t;
+passGraceUntil=performance.now()+380; /* 贴身传球保护期：出脚380ms内不被挡/不被截 */
 hint(lob?'传中/高吊！':through?'直塞！前插接应':far?'长传找远端':'短传近队友');}
 function updatePower(){document.querySelector('#powerWrap').style.display=charging?'block':'none';
 document.querySelector('#powerBar').style.width=(charge*100)+'%';}
@@ -643,26 +651,20 @@ document.querySelectorAll('[data-action]').forEach(btn=>{
 const a=btn.dataset.action;let startY=0,startX=0,startT=0;const localDy=e=>rotated?-(e.clientX-startX):e.clientY-startY;
 btn.addEventListener('pointerdown',e=>{e.preventDefault();startY=e.clientY;startX=e.clientX;startT=performance.now();
 try{btn.setPointerCapture(e.pointerId);}catch(err){}
-if(a==='sprint'){sprinting=true;if(possession&&red.includes(possession))pressing=true;
-if(startT-lastSprintTap<320&&possession===active){skillUntil=performance.now()+420;
-active.userData.stamina=Math.max(0,active.userData.stamina-.06);hint('技巧过人！');}
-lastSprintTap=startT;return;}
 if(a==='shoot'){if(possession&&red.includes(possession)){action('tackle');return;}
 if(possession&&blue.includes(possession)){charging=true;charge=0;shootMode='';updatePower();}return;}
 if(a==='pass'&&possession&&red.includes(possession)){action('switch');return;}
-if(a==='pass'||a==='through'){passKind=a;passStart=startT;showPassArrow(a,false);
-setTimeout(()=>{if(passKind===a){doPass(a==='through',true,false);passKind='';arrow.visible=false;passRing.visible=false;}},500);}});
+if(a==='pass'){passKind='pass';passStart=startT;passLongShown=false;showPassArrow('pass',false);
+setTimeout(()=>{if(passKind==='pass'&&!passLongShown){passLongShown=true;showPassArrow('through',false);hint('直塞！松手传出');}},390);}});
 btn.addEventListener('pointermove',e=>{
 if(a==='shoot'&&charging){const dy=localDy(e);
 shootMode=dy<-42?'chip':dy>42?'curl':'';if(shootMode)hint(shootMode==='chip'?'上滑 · 挑射':'下滑 · 弧线射门');}
-if((a==='pass'||a==='through')&&passKind===a){
-const far=performance.now()-passStart>380||localDy(e)<-42;
-showPassArrow(a,far);if(far)hint(localDy(e)<-42?'上滑 · 高吊/传中':'按住 · 远端队友');}});
+if(a==='pass'&&passKind==='pass'&&performance.now()-passStart>380&&!passLongShown){
+passLongShown=true;showPassArrow('through',false);hint('直塞！松手传出');}});
 const release=e=>{const dy=e.clientY===undefined?0:localDy(e);
-if(a==='sprint'){sprinting=false;pressing=false;}
 if(a==='shoot'&&charging){shootMode=dy<-42?'chip':dy>42?'curl':shootMode;doShoot();}
-if((a==='pass'||a==='through')&&passKind===a){
-doPass(a==='through',performance.now()-passStart>380,dy<-42);passKind='';}
+if(a==='pass'&&passKind==='pass'){
+doPass(performance.now()-passStart>380,false,false);passKind='';}
 arrow.visible=false;passRing.visible=false;};
 btn.addEventListener('pointerup',release);btn.addEventListener('pointercancel',release);});
 const base=document.querySelector('#joystick'),stick=document.querySelector('#stick');let dragging=false;
@@ -672,10 +674,10 @@ let x=rotated?sy:sx,y=rotated?-sx:sy;
 const max=r.width*.34,len=Math.hypot(x,y);if(len>max){x=x/len*max;y=y/len*max;}
 let nx=x/max,ny=y/max;const mag=Math.hypot(nx,ny);
 if(mag<.08){nx=ny=0;}else{const m=Math.min(1,(mag-.08)/.77);const curved=m*m*(3-2*m);nx=nx/mag*curved;ny=ny/mag*curved;}
-joy.tx=nx;joy.ty=ny;stick.style.transform=`translate(${x}px,${y}px)`;}
+joy.tx=nx;joy.ty=ny;joy.rawMag=mag;stick.style.transform=`translate(${x}px,${y}px)`;}
 base.addEventListener('pointerdown',e=>{dragging=true;base.setPointerCapture(e.pointerId);joyMove(e);});
 base.addEventListener('pointermove',e=>{if(dragging)joyMove(e);});
-const joyRelease=()=>{dragging=false;joy.tx=joy.ty=0;stick.style.transform='translate(0,0)';};
+const joyRelease=()=>{dragging=false;joy.tx=joy.ty=joy.rawMag=0;stick.style.transform='translate(0,0)';};
 base.addEventListener('pointerup',joyRelease);base.addEventListener('pointercancel',joyRelease);
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
 if(e.key===' '&&possession&&blue.includes(possession)&&!charging){charging=true;charge=0;updatePower();}
@@ -683,10 +685,9 @@ if(e.key.toLowerCase()==='q')action('switch');
 if(e.key.toLowerCase()==='e')action('pass');
 if(e.key.toLowerCase()==='r')action('through');
 if(e.key.toLowerCase()==='f')action('tackle');
-if(e.key==='Shift')sprinting=true;
 if(e.key.toLowerCase()==='p'||e.key==='Escape')togglePause();});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;
-if(e.key===' '&&charging)doShoot();if(e.key==='Shift')sprinting=false;});
+if(e.key===' '&&charging)doShoot();});
 document.querySelector('#cameraBtn').onclick=()=>{camMode=(camMode+1)%3;
 hint(['转播视角','跟随视角','俯视视角'][camMode]);};
 /* 菜单与模式 */
@@ -766,7 +767,7 @@ const mates=red.filter(m=>m!==p&&m.userData.role!=='gk');
 const t=mates[(Math.random()*mates.length)|0];
 const dir=t.position.clone().sub(ball.position),dist=dir.length();dir.normalize();
 dir.z+=(Math.random()-.5)*D.err*2;
-kickBall(dir,Math.min(17,7+dist*.7),.3,0);aiTimer=D.ai;return;}
+kickBall(dir,Math.min(16,Math.max(7.5,Math.sqrt(36+6.8*dist))),.3,0);aiTimer=D.ai;return;}
 movePlayer(p,d.x,d.z,6.4,dt);
 }else if(redHas){
 const d=new THREE.Vector3(p.userData.home.x-16-p.position.x,0,p.userData.home.z*1.1-p.position.z);
@@ -827,7 +828,8 @@ if(vn<0){P.vel.x-=1.75*vn*d.x;P.vel.z-=1.75*vn*d.z;hint('打在门柱上！');}}
 for(const gx of[-51,51])if(Math.abs(ball.position.x-gx)<P.r+.18&&
 Math.abs(ball.position.z)<5.2&&Math.abs(ball.position.y-4.4)<P.r+.18&&P.vel.y>0){
 P.vel.y*=-.6;hint('横梁！');}
-for(const p of[...blue,...red]){if(p===lastKicker&&performance.now()-kickAt<450)continue;const d=ball.position.clone().sub(p.position);d.y=0;
+for(const p of[...blue,...red]){if(p===lastKicker&&performance.now()-kickAt<450)continue;
+if(passTarget&&p!==passTarget&&performance.now()<passGraceUntil)continue; /* 传球保护期 */const d=ball.position.clone().sub(p.position);d.y=0;
 if(d.length()<P.r+.75&&ball.position.y<3.4){
 if(P.vel.length()<8.5||(p===passTarget&&P.vel.length()<15)){possession=p;passTarget=null;
 if(blue.includes(p)&&p.userData.role!=='gk')active=p;
@@ -889,10 +891,13 @@ hint(Math.abs(az)>3?(az>0?'瞄远角':'瞄近角'):'瞄球门中路',.2);
 if(charge>=1){arrow.visible=false;passRing.visible=false;doShoot();}}
 const _damp=1-Math.exp(-35*dt);joy.x+=(joy.tx-joy.x)*_damp;joy.y+=(joy.ty-joy.y)*_damp;
 let dx=joy.x+(keys.d?1:0)-(keys.a?1:0),dz=joy.y+(keys.s?1:0)-(keys.w?1:0);
+sprinting=joy.rawMag>.93||!!keys.shift; /* 摇杆推满自动冲刺 */
+pressing=sprinting&&possession&&red.includes(possession);
 const st=active.userData,canSprint=sprinting&&st.stamina>.02&&(dx||dz);
 st.stamina=canSprint?Math.max(0,st.stamina-.17*dt)
 :Math.min(1,st.stamina+((dx||dz)?.028:.07)*dt);
-const speed=(canSprint?12.6:7.8)*(st.stamina<.25?.8:1);
+const analog=keys.shift||keys.w||keys.a||keys.s||keys.d?1:Math.min(1,Math.hypot(dx,dz));
+const speed=(canSprint?12.6:4.6+3.6*analog)*(st.stamina<.25?.8:1);
 movePlayer(active,dx,dz,performance.now()<skillUntil?speed*1.9:speed,dt);
 if(pressing&&possession&&red.includes(possession)){
 const d=possession.position.clone().sub(active.position);
