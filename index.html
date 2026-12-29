@@ -4,7 +4,8 @@
 <title>FC 3D Football · 实况转播版</title>
 <style>
 *{box-sizing:border-box}body{margin:0;overflow:hidden;background:#07140d;font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none}
-#game{position:fixed;inset:0}
+#stage{position:fixed;left:0;top:0;overflow:hidden;background:#07140d;transform-origin:top left}
+#game{position:absolute;inset:0}
 /* 左上欧冠风比分牌：深蓝长条 */
 #hud{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));z-index:6;display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,#071a4d,#0b2f8f 55%,#071a4d);border:1px solid #ffffff55;border-radius:3px;padding:6px 14px 6px 8px;box-shadow:0 3px 14px #000a;font-weight:900;letter-spacing:1px}
 #hud .star{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#9db8ff 60%,#123a9e);color:#071a4d;display:flex;align-items:center;justify-content:center;font-size:15px}
@@ -51,18 +52,14 @@ button:active{background:#ffffff55}
 .modeCard h3{margin:0 0 5px;font-size:18px}.modeCard .vs{font-size:13px;font-weight:800}.modeCard small{color:#d7e6dc;line-height:1.5}
 .kitDot{display:inline-block;width:13px;height:13px;border-radius:50%;border:1.5px solid #fff;vertical-align:-2px;margin-right:5px}
 canvas.confetti{position:absolute;inset:0;z-index:8;pointer-events:none}
-@media (orientation:portrait){:root{--btn:min(19vw,72px);--joy:min(34vw,132px)}
-#hud{gap:6px;padding:5px 9px 5px 6px}#hud .star{width:20px;height:20px;font-size:12px}#hud .abbr{font-size:13px}#hud #score{font-size:16px}#hud #clock{font-size:12px}
-#comp{top:calc(max(10px,env(safe-area-inset-top)) + 38px);font-size:10px}
-#hint{top:calc(max(10px,env(safe-area-inset-top)) + 62px);font-size:11px;max-width:calc(100vw - 20px);overflow:hidden;text-overflow:ellipsis}
-#live{font-size:13px}#topBtns{top:calc(max(10px,env(safe-area-inset-top)) + 26px)}#topBtns button{padding:6px 8px;font-size:11px}
-#stamina{width:min(30vw,132px)}#actions button{font-size:min(3.4vw,14px)}
-#radar{bottom:calc(var(--joy) + 40px);width:min(54vw,235px);height:64px}
-#powerWrap{bottom:calc(var(--joy) + 116px);width:min(56vw,190px)}
-#banner h1{font-size:46px}.overlay{padding:14px;overflow-y:auto}.overlay h2{font-size:23px}.modeCard{padding:12px}}
-@media (max-width:560px){.modeGrid{grid-template-columns:1fr}}
+@media (orientation:portrait){:root{--btn:min(16vw,74px);--joy:min(31vw,140px)}
+#actions{gap:min(1.8vw,11px)}#actions button{font-size:min(2.7vw,14px)}
+#stamina{width:min(25vw,140px)}#radar{width:min(33vh,235px);height:min(15vw,88px)}
+#banner .celBtns{bottom:calc(var(--btn)*2 + 42px)}}
+
 @media (orientation:landscape) and (max-height:500px){#hint{top:76px;font-size:11px}#radar{height:64px;width:195px}#banner h1{font-size:44px}.overlay h2{font-size:21px}.modeCard{padding:10px}.modeCard h3{font-size:15px}}
 </style></head><body>
+<div id="stage">
 <div id="game"></div>
 <div id="hud"><span class="star">★</span><span class="abbr" id="abbrA">RMA</span><span id="score">0 - 0</span><span class="abbr" id="abbrB">BAR</span><span id="clock">00:00</span></div>
 <div id="comp">国家德比 · EL CLÁSICO</div>
@@ -119,9 +116,17 @@ const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.querySelector('#game').appendChild(renderer.domElement);
-function fitCamera(){const a=innerWidth/innerHeight;camera.aspect=a;
-camera.fov=a>=1.7?48:a>=1.35?54:a>=1?62:78;camScale=a>=1.7?1:a>=1.35?1.14:a>=1?1.32:1.95;
-camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
+const stage=document.querySelector('#stage');
+let rotated=false;
+function stageDims(){rotated=innerHeight>innerWidth;
+return rotated?{w:innerHeight,h:innerWidth}:{w:innerWidth,h:innerHeight};}
+function fitCamera(){const{w,h}=stageDims();
+stage.style.width=w+'px';stage.style.height=h+'px';
+stage.style.left=rotated?innerWidth+'px':'0px';
+stage.style.transform=rotated?'rotate(90deg)':'none';
+const a=w/h;camera.aspect=a;
+camera.fov=a>=1.7?48:a>=1.35?54:62;camScale=a>=1.7?1:a>=1.35?1.14:1.32;
+camera.updateProjectionMatrix();renderer.setSize(w,h);}
 scene.add(new THREE.HemisphereLight(0xdfeaff,0x1d4a2a,1.9));
 const sun=new THREE.DirectionalLight(0xffffff,2.5);sun.position.set(-25,65,35);sun.castShadow=true;
 sun.shadow.camera.left=-62;sun.shadow.camera.right=62;sun.shadow.camera.top=48;sun.shadow.camera.bottom=-48;
@@ -397,8 +402,8 @@ arrow.position.copy(ball.position).setY(.4);arrow.setDirection(dir.normalize());
 arrow.setLength(Math.min(len,22),1.8,.9);arrow.visible=true;
 passRing.position.set(t.position.x,.05,t.position.z);passRing.visible=true;}
 document.querySelectorAll('[data-action]').forEach(btn=>{
-const a=btn.dataset.action;let startY=0,startT=0;
-btn.addEventListener('pointerdown',e=>{e.preventDefault();startY=e.clientY;startT=performance.now();
+const a=btn.dataset.action;let startY=0,startX=0,startT=0;const localDy=e=>rotated?-(e.clientX-startX):e.clientY-startY;
+btn.addEventListener('pointerdown',e=>{e.preventDefault();startY=e.clientY;startX=e.clientX;startT=performance.now();
 try{btn.setPointerCapture(e.pointerId);}catch(err){}
 if(a==='sprint'){sprinting=true;if(possession&&red.includes(possession))pressing=true;
 if(startT-lastSprintTap<320&&possession===active){skillUntil=performance.now()+420;
@@ -409,12 +414,12 @@ if(possession&&blue.includes(possession)){charging=true;charge=0;shootMode='';up
 if(a==='pass'&&possession&&red.includes(possession)){action('switch');return;}
 if(a==='pass'||a==='through'){passKind=a;passStart=startT;showPassArrow(a,false);}});
 btn.addEventListener('pointermove',e=>{
-if(a==='shoot'&&charging){const dy=e.clientY-startY;
+if(a==='shoot'&&charging){const dy=localDy(e);
 shootMode=dy<-42?'chip':dy>42?'curl':'';if(shootMode)hint(shootMode==='chip'?'上滑 · 挑射':'下滑 · 弧线射门');}
 if((a==='pass'||a==='through')&&passKind===a){
-const far=performance.now()-passStart>380||e.clientY-startY<-42;
-showPassArrow(a,far);if(far)hint(e.clientY-startY<-42?'上滑 · 高吊/传中':'按住 · 远端队友');}});
-const release=e=>{const dy=(e.clientY||startY)-startY;
+const far=performance.now()-passStart>380||localDy(e)<-42;
+showPassArrow(a,far);if(far)hint(localDy(e)<-42?'上滑 · 高吊/传中':'按住 · 远端队友');}});
+const release=e=>{const dy=e.clientY===undefined?0:localDy(e);
 if(a==='sprint'){sprinting=false;pressing=false;}
 if(a==='shoot'&&charging){shootMode=dy<-42?'chip':dy>42?'curl':shootMode;doShoot();}
 if((a==='pass'||a==='through')&&passKind===a){
@@ -423,7 +428,8 @@ arrow.visible=false;passRing.visible=false;};
 btn.addEventListener('pointerup',release);btn.addEventListener('pointercancel',release);});
 const base=document.querySelector('#joystick'),stick=document.querySelector('#stick');let dragging=false;
 function joyMove(e){const r=base.getBoundingClientRect();
-let x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2);
+let sx=e.clientX-(r.left+r.width/2),sy=e.clientY-(r.top+r.height/2);
+let x=rotated?sy:sx,y=rotated?-sx:sy;
 const max=r.width*.34,len=Math.hypot(x,y);if(len>max){x=x/len*max;y=y/len*max;}
 joy.x=x/max;joy.y=y/max;stick.style.transform=`translate(${x}px,${y}px)`;}
 base.addEventListener('pointerdown',e=>{dragging=true;base.setPointerCapture(e.pointerId);joyMove(e);});
@@ -483,7 +489,7 @@ document.querySelector('#bannerSub').textContent=
 `${celebrant.userData.name} 进球 · ${mode.a.abbr} ${score[0]} - ${score[1]} ${mode.b.abbr}`;
 confetti();}
 function confetti(){const c=document.createElement('canvas');c.className='confetti';
-c.width=innerWidth;c.height=innerHeight;document.body.appendChild(c);const x=c.getContext('2d');
+const _d=stageDims();c.width=_d.w;c.height=_d.h;stage.appendChild(c);const x=c.getContext('2d');
 const ps=Array.from({length:130},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.4,
 vx:(Math.random()-.5)*3,vy:2+Math.random()*4,s:5+Math.random()*7,
 col:['#ffd75e','#37e08b','#4da3ff','#ff5a5a','#fff'][(Math.random()*5)|0],r:Math.random()*7}));
@@ -665,11 +671,12 @@ else{desired=new THREE.Vector3(0,92*camScale,.01);look=new THREE.Vector3(0,0,0);
 camera.position.lerp(desired,celebrating>0?.045:.07);camera.lookAt(look);
 renderer.render(scene,camera);}
 animate();fitCamera();
-/* 竖屏横屏都能玩：只适配尺寸，不拦截、不暂停 */
+/* 固定横屏：竖屏时整个画面旋转90度填满，不提示不拦截 */
 async function goFullscreen(){
 try{const el=document.documentElement;
 if(!document.fullscreenElement&&el.requestFullscreen)
-await el.requestFullscreen({navigationUI:'hide'});}catch(e){}
+await el.requestFullscreen({navigationUI:'hide'});
+try{await screen.orientation.lock('landscape');}catch(e){}}catch(e){}
 fitCamera();}
 document.querySelector('#fsBtn').onclick=goFullscreen;
 function refit(){fitCamera();[80,300].forEach(t=>setTimeout(fitCamera,t));}
@@ -677,4 +684,4 @@ addEventListener('resize',refit);
 addEventListener('orientationchange',refit);
 if(window.visualViewport)visualViewport.addEventListener('resize',refit);
 fitCamera();
-</script></body></html>
+</script></div></body></html>
