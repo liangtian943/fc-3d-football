@@ -51,10 +51,15 @@ button:active{background:#ffffff55}
 .modeCard h3{margin:0 0 5px;font-size:18px}.modeCard .vs{font-size:13px;font-weight:800}.modeCard small{color:#d7e6dc;line-height:1.5}
 .kitDot{display:inline-block;width:13px;height:13px;border-radius:50%;border:1.5px solid #fff;vertical-align:-2px;margin-right:5px}
 canvas.confetti{position:absolute;inset:0;z-index:8;pointer-events:none}
-#rotate{display:none;position:fixed;inset:0;z-index:50;background:#07140d;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
-#rotate .phone{width:52px;height:88px;border:3px solid #ffd75e;border-radius:10px;animation:rot 1.6s ease-in-out infinite}
-#rotate button{width:auto;height:auto;border-radius:12px;padding:13px 22px;background:#159a6c;font-size:15px}
-@keyframes rot{0%,25%{transform:rotate(0)}65%,100%{transform:rotate(90deg)}}
+@media (orientation:portrait){:root{--btn:min(19vw,72px);--joy:min(34vw,132px)}
+#hud{gap:6px;padding:5px 9px 5px 6px}#hud .star{width:20px;height:20px;font-size:12px}#hud .abbr{font-size:13px}#hud #score{font-size:16px}#hud #clock{font-size:12px}
+#comp{top:calc(max(10px,env(safe-area-inset-top)) + 38px);font-size:10px}
+#hint{top:calc(max(10px,env(safe-area-inset-top)) + 62px);font-size:11px;max-width:calc(100vw - 20px);overflow:hidden;text-overflow:ellipsis}
+#live{font-size:13px}#topBtns{top:calc(max(10px,env(safe-area-inset-top)) + 26px)}#topBtns button{padding:6px 8px;font-size:11px}
+#stamina{width:min(30vw,132px)}#actions button{font-size:min(3.4vw,14px)}
+#radar{bottom:calc(var(--joy) + 40px);width:min(54vw,235px);height:64px}
+#powerWrap{bottom:calc(var(--joy) + 116px);width:min(56vw,190px)}
+#banner h1{font-size:46px}.overlay{padding:14px;overflow-y:auto}.overlay h2{font-size:23px}.modeCard{padding:12px}}
 @media (max-width:560px){.modeGrid{grid-template-columns:1fr}}
 @media (orientation:landscape) and (max-height:500px){#hint{top:76px;font-size:11px}#radar{height:64px;width:195px}#banner h1{font-size:44px}.overlay h2{font-size:21px}.modeCard{padding:10px}.modeCard h3{font-size:15px}}
 </style></head><body>
@@ -63,7 +68,7 @@ canvas.confetti{position:absolute;inset:0;z-index:8;pointer-events:none}
 <div id="comp">国家德比 · EL CLÁSICO</div>
 <div id="live"><b>●</b> LIVE</div>
 <div id="hint">选模式开球 · 防守时 传球=换人 射门=铲球</div>
-<div id="topBtns"><button id="fsBtn">横屏</button><button id="cameraBtn">视角</button><button id="pauseBtn">暂停</button></div>
+<div id="topBtns"><button id="fsBtn">全屏</button><button id="cameraBtn">视角</button><button id="pauseBtn">暂停</button></div>
 <div id="stamina"><div id="staminaBar"></div></div>
 <div id="powerWrap"><div id="powerBar"></div></div>
 <div id="joystick"><div id="stick"></div></div>
@@ -74,13 +79,12 @@ canvas.confetti{position:absolute;inset:0;z-index:8;pointer-events:none}
 </div>
 <div id="banner"><h1 id="bannerTitle">GOAL!</h1><p id="bannerSub"></p>
 <div class="celBtns"><button id="skipCel">跳过</button><button id="doCel">进球庆祝动作</button><button id="respectCel">尊重</button></div></div>
-<div id="modeMenu" class="overlay"><h2>选择比赛</h2><p>横屏转播视角 · 蓄力射门 · 真实物理 · 上下半场各90秒</p>
+<div id="modeMenu" class="overlay"><h2>选择比赛</h2><p>转播视角 · 蓄力射门 · 真实物理 · 上下半场各90秒</p>
 <div class="modeGrid" id="modeGrid"></div>
 <div class="row"><span style="align-self:center;font-size:13px">难度</span>
 <button data-diff="0">简单</button><button data-diff="1" class="sel">普通</button><button data-diff="2">困难</button></div></div>
 <div id="menu" class="overlay"><h2 id="menuTitle">暂停</h2><p id="menuSub"></p>
 <div class="row"><button id="resumeBtn">继续比赛</button><button id="restartBtn">重新开始</button><button id="changeModeBtn">换比赛模式</button></div></div>
-<div id="rotate"><div class="phone"></div><h2>请横屏玩</h2><p>把手机横过来，像实况足球一样踢</p><button id="rotateBtn">横屏全屏</button><button id="rotateSkip" style="background:#ffffff22">我已横屏，继续玩</button></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 /* ================= 比赛模式 ================= */
@@ -116,7 +120,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 document.querySelector('#game').appendChild(renderer.domElement);
 function fitCamera(){const a=innerWidth/innerHeight;camera.aspect=a;
-camera.fov=a>=1.7?48:a>=1.35?54:a>=1?62:72;camScale=a>=1.7?1:a>=1.35?1.14:a>=1?1.32:1.6;
+camera.fov=a>=1.7?48:a>=1.35?54:a>=1?62:78;camScale=a>=1.7?1:a>=1.35?1.14:a>=1?1.32:1.95;
 camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
 scene.add(new THREE.HemisphereLight(0xdfeaff,0x1d4a2a,1.9));
 const sun=new THREE.DirectionalLight(0xffffff,2.5);sun.position.set(-25,65,35);sun.castShadow=true;
@@ -661,44 +665,16 @@ else{desired=new THREE.Vector3(0,92*camScale,.01);look=new THREE.Vector3(0,0,0);
 camera.position.lerp(desired,celebrating>0?.045:.07);camera.lookAt(look);
 renderer.render(scene,camera);}
 animate();fitCamera();
-/* 横屏判定：多信号，任一说横屏就算横屏。
-   iOS 应用内网页转屏后容器尺寸常不更新，只看 innerWidth 会误判竖屏，
-   所以同时看 window.orientation（iOS 旧接口）和 screen.orientation。 */
-let rotateDismissed=false,portraitPaused=false;
-function isLandscape(){
-if(rotateDismissed)return true;
-const vw=(window.visualViewport&&visualViewport.width)||innerWidth;
-const vh=(window.visualViewport&&visualViewport.height)||innerHeight;
-if(vw>=vh*0.92)return true; /* 放宽：接近方形也算横屏，不误拦 */
-if(typeof window.orientation==='number'&&Math.abs(window.orientation)===90)return true;
-try{if(screen.orientation&&/landscape/.test(screen.orientation.type))return true;}catch(e){}
-try{if(matchMedia('(orientation: landscape)').matches)return true;}catch(e){}
-return false;}
-function checkPortrait(){
-const portrait=!isLandscape();
-document.querySelector('#rotate').style.display=portrait?'flex':'none';
-if(portrait&&started&&!paused&&!over){portraitPaused=true;paused=true;}
-else if(!portrait&&portraitPaused){portraitPaused=false;paused=false;
-document.querySelector('#menu').style.display='none';}
-fitCamera();}
-function recheckSoon(){[0,80,300,600].forEach(t=>setTimeout(checkPortrait,t));}
-addEventListener('resize',checkPortrait);
-addEventListener('orientationchange',recheckSoon);
-if(window.visualViewport)visualViewport.addEventListener('resize',checkPortrait);
-try{if(screen.orientation&&screen.orientation.addEventListener)
-screen.orientation.addEventListener('change',recheckSoon);}catch(e){}
-try{const mq=matchMedia('(orientation: landscape)');
-if(mq.addEventListener)mq.addEventListener('change',recheckSoon);}catch(e){}
-setInterval(checkPortrait,500); /* iOS 有时不发事件，轮询兜底，转横屏半秒内消失 */
-async function goLandscape(){
+/* 竖屏横屏都能玩：只适配尺寸，不拦截、不暂停 */
+async function goFullscreen(){
 try{const el=document.documentElement;
 if(!document.fullscreenElement&&el.requestFullscreen)
 await el.requestFullscreen({navigationUI:'hide'});}catch(e){}
-try{if(screen.orientation&&screen.orientation.lock)
-await screen.orientation.lock('landscape');}catch(e){}
-recheckSoon();}
-document.querySelector('#fsBtn').onclick=goLandscape;
-document.querySelector('#rotateBtn').onclick=goLandscape;
-document.querySelector('#rotateSkip').onclick=()=>{rotateDismissed=true;checkPortrait();};
-checkPortrait();
+fitCamera();}
+document.querySelector('#fsBtn').onclick=goFullscreen;
+function refit(){fitCamera();[80,300].forEach(t=>setTimeout(fitCamera,t));}
+addEventListener('resize',refit);
+addEventListener('orientationchange',refit);
+if(window.visualViewport)visualViewport.addEventListener('resize',refit);
+fitCamera();
 </script></body></html>
