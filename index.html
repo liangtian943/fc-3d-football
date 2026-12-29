@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>FC 3D Football</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#0a1a12;font-family:Arial,sans-serif;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none}
+#game{position:fixed;inset:0}
+#hud{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:5;display:flex;align-items:stretch;border-radius:8px;overflow:hidden;box-shadow:0 4px 18px #0009;font-weight:900}
+#hud .team{padding:8px 14px;font-size:15px}#hud .blue{background:#0b3fa8}#hud .red{background:#b80f22}
+#hud .mid{background:#101418;padding:6px 14px;text-align:center}#score{font-size:22px;line-height:1}#clock{font-size:11px;color:#ffd75e}
+#stamina{position:absolute;top:64px;left:50%;transform:translateX(-50%);width:150px;height:7px;background:#0008;border-radius:4px;z-index:5;overflow:hidden}
+#staminaBar{height:100%;width:100%;background:linear-gradient(90deg,#37e08b,#b7f04a);transition:width .15s}
+#powerWrap{position:absolute;bottom:175px;left:50%;transform:translateX(-50%);width:180px;height:12px;background:#0009;border:1px solid #fff8;border-radius:7px;z-index:6;display:none;overflow:hidden}
+#powerBar{height:100%;width:0;background:linear-gradient(90deg,#37e08b,#ffd75e,#ff4040)}
+#hint{position:absolute;top:82px;left:50%;transform:translateX(-50%);font-size:12px;background:#0007;padding:6px 14px;border-radius:20px;white-space:nowrap;z-index:5}
+#topBtns{position:absolute;right:12px;top:12px;z-index:6;display:flex;gap:8px}
+#topBtns button,#menu button{width:auto;height:auto;border-radius:9px;padding:9px 12px;font-size:12px}
+#joystick{position:absolute;bottom:32px;left:22px;width:128px;height:128px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff70;z-index:6;touch-action:none}
+#stick{position:absolute;width:54px;height:54px;left:35px;top:35px;border-radius:50%;background:#ffffffcc;box-shadow:0 2px 12px #0008}
+#actions{position:absolute;right:16px;bottom:22px;display:grid;grid-template-columns:repeat(2,66px);gap:10px;z-index:6}
+button{border:1px solid #ffffff80;background:#12283acc;color:#fff;border-radius:50%;width:66px;height:66px;font-size:13px;font-weight:700;touch-action:none}
+button:active{background:#159a6c}button.big{background:#b80f22cc;width:72px;height:72px}
+#banner{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;z-index:9;background:radial-gradient(circle,#0000 30%,#000a);pointer-events:none}
+#banner h1{font-size:64px;margin:0;text-shadow:0 6px 30px #000;letter-spacing:4px}
+#banner p{font-size:16px;color:#ffd75e;font-weight:700}
+#menu{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:#050d09d9;z-index:10}
+#menu h2{margin:0 0 4px}#menu .row{display:flex;gap:10px}
+#menu button.sel{background:#159a6c}
+canvas.confetti{position:absolute;inset:0;z-index:8;pointer-events:none}
+</style></head><body>
+<div id="game"></div>
+<div id="hud"><div class="team blue">蓝队 YOU</div><div class="mid"><div id="score">0 : 0</div><div id="clock">00:00 · 上半场</div></div><div class="team red">红队 CPU</div></div>
+<div id="stamina"><div id="staminaBar"></div></div>
+<div id="powerWrap"><div id="powerBar"></div></div>
+<div id="hint">蓝队控制 · 寻找进攻机会</div>
+<div id="topBtns"><button id="cameraBtn">视角</button><button id="pauseBtn">暂停</button></div>
+<div id="joystick"><div id="stick"></div></div>
+<div id="actions">
+<button data-action="shoot" class="big">射门</button><button data-action="pass">传球</button>
+<button data-action="through">直塞</button><button data-action="sprint">冲刺</button>
+<button data-action="tackle">抢断</button><button data-action="switch">换人</button>
+</div>
+<div id="banner"><h1 id="bannerTitle">GOAL!</h1><p id="bannerSub"></p></div>
+<div id="menu"><h2 id="menuTitle">暂停</h2><p id="menuSub" style="color:#ccc;margin:0"></p>
+<div class="row"><span style="align-self:center;font-size:13px">难度</span>
+<button data-diff="0">简单</button><button data-diff="1" class="sel">普通</button><button data-diff="2">困难</button></div>
+<div class="row"><button id="resumeBtn">继续比赛</button><button id="restartBtn">重新开始</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+// ===== 场景 =====
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x87b8d4);scene.fog=new THREE.Fog(0x87b8d4,90,200);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,320);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.querySelector('#game').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x446644,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-30,60,25);sun.castShadow=true;
+sun.shadow.camera.left=-60;sun.shadow.camera.right=60;sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;scene.add(sun);
+// 看台氛围
+for(let s of[-1,1]){const stand=new THREE.Mesh(new THREE.BoxGeometry(116,9,8),new THREE.MeshStandardMaterial({color:0x243447}));
+stand.position.set(0,4.5,s*43);scene.add(stand);
+const crowd=new THREE.Mesh(new THREE.PlaneGeometry(114,6),new THREE.MeshBasicMaterial({color:0x5a7ba6}));
+crowd.position.set(0,6,s*38.9);crowd.rotation.y=s>0?Math.PI:0;scene.add(crowd);}
+// 球场
+const grass=new THREE.Mesh(new THREE.PlaneGeometry(112,74),new THREE.MeshStandardMaterial({color:0x258347}));
+grass.rotation.x=-Math.PI/2;grass.receiveShadow=true;scene.add(grass);
+for(let i=0;i<10;i++){const st=new THREE.Mesh(new THREE.PlaneGeometry(11,72),new THREE.MeshBasicMaterial({color:i%2?0x278749:0x2b914e}));
+st.rotation.x=-Math.PI/2;st.position.set(-49.5+i*11,.01,0);scene.add(st);}
+function line(x,z,w,h){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:0xffffff}));
+m.rotation.x=-Math.PI/2;m.position.set(x,.025,z);scene.add(m);}
+line(0,0,.12,68);line(0,-34,100,.12);line(0,34,100,.12);line(-50,0,.12,68);line(50,0,.12,68);
+for(let s of[-1,1]){line(s*41,0,.12,30);line(s*45.5,-15,9,.12);line(s*45.5,15,9,.12);
+line(s*46.5,0,.12,14);line(s*48.25,-7,3.5,.12);line(s*48.25,7,3.5,.12);}
+const circle=new THREE.Mesh(new THREE.RingGeometry(8.8,9,64),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
+circle.rotation.x=-Math.PI/2;circle.position.y=.03;scene.add(circle);
+// 球门+球网
+const POSTS=[];
+function makeGoal(x){const mat=new THREE.MeshStandardMaterial({color:0xffffff});
+for(let z of[-5,5]){const m=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,4.4,12),mat);
+m.position.set(x,2.2,z);m.castShadow=true;scene.add(m);POSTS.push(new THREE.Vector3(x,2.2,z));}
+const bar=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,10.4,12),mat);
+bar.rotation.x=Math.PI/2;bar.position.set(x,4.4,0);scene.add(bar);
+const net=new THREE.Mesh(new THREE.BoxGeometry(2.4,4.4,10),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.16,wireframe:true}));
+net.position.set(x+(x>0?1.2:-1.2),2.2,0);scene.add(net);}
+makeGoal(-51);makeGoal(51);
+// ===== 球员 =====
+function createPlayer(color,number,isGK){
+const g=new THREE.Group();const shirt=new THREE.MeshStandardMaterial({color:isGK?0xf2c618:color});
+const skin=new THREE.MeshStandardMaterial({color:0xc68e69});const shorts=new THREE.MeshStandardMaterial({color:0x18202b});
+const socks=new THREE.MeshStandardMaterial({color});
+const sph=(r,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o;};
+const box=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o;};
+box(1.05,1.35,.58,shirt,0,2.2,0);sph(.38,skin,0,3.25,0);sph(.39,shorts,0,1.45,0);
+const cv=document.createElement('canvas');cv.width=cv.height=128;const cx=cv.getContext('2d');
+cx.fillStyle='white';cx.font='bold 85px Arial';cx.textAlign='center';cx.fillText(number,64,95);
+const badge=new THREE.Mesh(new THREE.PlaneGeometry(.6,.75),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true}));
+badge.position.set(0,2.25,.31);g.add(badge);
+g.userData.legs=[];g.userData.arms=[];
+for(let s of[-1,1]){const arm=new THREE.Group();arm.position.set(s*.68,2.75,0);
+const a=new THREE.Mesh(new THREE.CylinderGeometry(.14,.12,1.15,10),shirt);a.position.y=-.55;a.castShadow=true;arm.add(a);
+const hand=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),isGK?new THREE.MeshStandardMaterial({color:0xffffff}):skin);
+hand.position.y=-1.15;arm.add(hand);g.add(arm);g.userData.arms.push(arm);
+const leg=new THREE.Group();leg.position.set(s*.27,1.25,0);
+const th=new THREE.Mesh(new THREE.CylinderGeometry(.19,.17,.75,10),shorts);th.position.y=-.35;leg.add(th);
+const sh=new THREE.Mesh(new THREE.CylinderGeometry(.13,.12,.65,10),socks);sh.position.y=-.99;leg.add(sh);
+const shoe=new THREE.Mesh(new THREE.BoxGeometry(.32,.16,.52),shorts);shoe.position.set(0,-1.32,.12);leg.add(shoe);
+g.add(leg);g.userData.legs.push(leg);}
+g.userData.anim=Math.random()*6;g.userData.stamina=1;g.userData.home=new THREE.Vector3();g.userData.role='mid';
+return g;}
+const blue=[],red=[];
+const FORM=[[-46,0],[-30,-14],[-30,14],[-14,0],[2,0]]; // GK,后卫x2,中场,前锋
+FORM.forEach((f,i)=>{const p=createPlayer(0x1478ed,i+1,i===0);p.position.set(f[0],0,f[1]);
+p.userData.home.set(f[0],0,f[1]);p.userData.role=['gk','def','def','mid','fwd'][i];scene.add(p);blue.push(p);
+const r=createPlayer(0xe33434,i+1,i===0);r.position.set(-f[0],0,-f[1]);
+r.userData.home.set(-f[0],0,-f[1]);r.userData.role=p.userData.role;scene.add(r);red.push(r);});
+// 指示圈
+const ring=new THREE.Mesh(new THREE.RingGeometry(1.05,1.3,40),new THREE.MeshBasicMaterial({color:0xffd75e,side:THREE.DoubleSide,transparent:true,opacity:.95}));
+ring.rotation.x=-Math.PI/2;ring.position.y=.05;scene.add(ring);
+const passRing=new THREE.Mesh(new THREE.RingGeometry(.8,1,32),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:.55}));
+passRing.rotation.x=-Math.PI/2;passRing.position.y=.05;passRing.visible=false;scene.add(passRing);
+// 传球箭头
+const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(),6,0xffd75e,1.6,.8);
+arrow.visible=false;scene.add(arrow);
+// 球（五边形贴图）
+const bcv=document.createElement('canvas');bcv.width=256;bcv.height=128;const bx=bcv.getContext('2d');
+bx.fillStyle='#fff';bx.fillRect(0,0,256,128);bx.fillStyle='#111';
+for(let i=0;i<14;i++){bx.beginPath();bx.arc((i*67)%256,(i*43)%128,13,0,7);bx.fill();}
+const ball=new THREE.Mesh(new THREE.SphereGeometry(.55,28,20),
+new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(bcv),roughness:.45}));
+ball.castShadow=true;scene.add(ball);
+// ===== 物理状态 =====
+const P={vel:new THREE.Vector3(),spin:new THREE.Vector3(),r:.55};
+const GRAV=22,REST=.62,ROLL=2.6,AIR=.12,MAGNUS=.012;
+let active=blue[4],possession=blue[4],score=[0,0],seconds=0,half=1,paused=false,over=false;
+let camMode=0,charge=0,charging=false,sprinting=false,diff=1,celebrating=0,aiTimer=0,passTarget=null;
+const DIFF=[{ai:.55,press:5.2,gk:.32,err:.5},{ai:.4,press:6.2,gk:.5,err:.3},{ai:.28,press:7.2,gk:.68,err:.16}];
+const HALF_LEN=90; // 每半场90秒
+const joy={x:0,y:0},keys={};const clockT=new THREE.Clock();
+const hintEl=document.querySelector('#hint');let hintTimer=0;
+function hint(t,sec=2.5){hintEl.textContent=t;hintTimer=sec;}
+const closest=(team,t,skipGK)=>team.filter(p=>!(skipGK&&p.userData.role==='gk'))
+.reduce((a,b)=>a.position.distanceTo(t)<b.position.distanceTo(t)?a:b);
+function movePlayer(p,dx,dz,speed,dt){
+const d=new THREE.Vector3(dx,0,dz);if(d.length()<.05)return;
+d.normalize();p.position.addScaledVector(d,speed*dt);
+const targetRot=Math.atan2(d.x,d.z);let dr=targetRot-p.rotation.y;
+while(dr>Math.PI)dr-=2*Math.PI;while(dr<-Math.PI)dr+=2*Math.PI;p.rotation.y+=dr*Math.min(1,dt*12);
+p.position.x=THREE.MathUtils.clamp(p.position.x,-49.5,49.5);
+p.position.z=THREE.MathUtils.clamp(p.position.z,-33.5,33.5);
+p.userData.anim+=dt*speed*1.15;
+p.userData.legs.forEach((l,i)=>l.rotation.x=Math.sin(p.userData.anim+i*Math.PI)*.6);
+p.userData.arms.forEach((a,i)=>a.rotation.x=Math.sin(p.userData.anim+(i?0:Math.PI))*.5);}
+function faceBall(p,dt){const d=ball.position.clone().sub(p.position);
+const tr=Math.atan2(d.x,d.z);let dr=tr-p.rotation.y;
+while(dr>Math.PI)dr-=2*Math.PI;while(dr<-Math.PI)dr+=2*Math.PI;p.rotation.y+=dr*Math.min(1,dt*8);}
+function kickBall(dir,power,lift,curve){
+P.vel.copy(dir).multiplyScalar(power);P.vel.y=lift;
+P.spin.set(0,curve||0,0);possession=null;passTarget=null;}
+function pickPassTarget(through){
+const mates=blue.filter(p=>p!==possession&&p.userData.role!=='gk');
+const aim=new THREE.Vector3(joy.x||1,0,joy.y).normalize();
+return mates.map(p=>{const to=p.position.clone().sub(ball.position);const dist=to.length();
+const ang=to.clone().normalize().dot(aim);
+const scoreV=ang*2-dist*.02+(through?p.position.x*.03:0);return{p,scoreV};})
+.sort((a,b)=>b.scoreV-a.scoreV)[0].p;}
+function doPass(through){
+if(!possession||!blue.includes(possession))return;
+const t=pickPassTarget(through);passTarget=t;
+const lead=through?7:1.2;const dest=t.position.clone();dest.x+=lead;
+const dir=dest.sub(ball.position);const dist=dir.length();dir.normalize();
+kickBall(dir,Math.min(19,7+dist*(through?.85:.62)),through?1.2:.2,0);
+hint(through?'直塞！前插接应':'传球');}
+function doShoot(){
+if(!possession||!blue.includes(possession))return;
+const aimZ=THREE.MathUtils.clamp(joy.y*7,-4.4,4.4)+(Math.random()-.5)*(charge>.85?3.2:.8);
+const target=new THREE.Vector3(51,0,aimZ);
+const dir=target.sub(ball.position);dir.y=0;const dist=dir.length();dir.normalize();
+const power=13+charge*13;const lift=2.2+charge*5.5;
+kickBall(dir,power,lift,(joy.y*-1)*charge*26); // 弧线
+hint(charge>.8?'大力抽射！':'射门！');charge=0;charging=false;updatePower();}
+function action(type){
+if(paused||over||celebrating>0)return;
+if(type==='switch'){const cands=blue.filter(p=>p.userData.role!=='gk');
+active=possession&&blue.includes(possession)?possession:closest(cands,ball.position);
+hint('切换控制');}
+if(type==='pass')doPass(false);
+if(type==='through')doPass(true);
+if(type==='tackle'){
+const enemy=closest(red,active.position,true);
+const d=enemy.position.distanceTo(active.position);
+active.position.add(new THREE.Vector3(Math.sin(active.rotation.y),0,Math.cos(active.rotation.y)).multiplyScalar(1.6));
+if(possession&&red.includes(possession)&&d<4.2){
+if(Math.random()<.72){possession=active;hint('抢断成功！');}
+else{hint('犯规！红队任意球');resetPositions(1);}}
+else hint('上抢！');}
+}
+function updatePower(){const w=document.querySelector('#powerWrap');
+w.style.display=charging?'block':'none';
+document.querySelector('#powerBar').style.width=(charge*100)+'%';}
+// 输入
+document.querySelectorAll('[data-action]').forEach(btn=>{
+const a=btn.dataset.action;
+btn.addEventListener('pointerdown',e=>{e.preventDefault();
+if(a==='sprint'){sprinting=true;return;}
+if(a==='shoot'){if(possession&&blue.includes(possession)){charging=true;charge=0;updatePower();}return;}
+if(a==='pass'||a==='through'){ // 显示箭头预览
+if(possession&&blue.includes(possession)){const t=pickPassTarget(a==='through');
+const dest=t.position.clone();dest.x+=a==='through'?7:1.2;
+const dir=dest.clone().sub(ball.position);const len=dir.length();
+arrow.position.copy(ball.position).setY(.4);arrow.setDirection(dir.normalize());
+arrow.setLength(Math.min(len,22),1.8,.9);arrow.visible=true;
+passRing.position.set(t.position.x,.05,t.position.z);passRing.visible=true;}}
+action(a);});
+const release=()=>{if(a==='sprint')sprinting=false;
+if(a==='shoot'&&charging)doShoot();
+arrow.visible=false;passRing.visible=false;};
+btn.addEventListener('pointerup',release);btn.addEventListener('pointercancel',release);});
+const base=document.querySelector('#joystick'),stick=document.querySelector('#stick');let dragging=false;
+function joyMove(e){const r=base.getBoundingClientRect();
+let x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2);
+const max=44,len=Math.hypot(x,y);if(len>max){x=x/len*max;y=y/len*max;}
+joy.x=x/max;joy.y=y/max;stick.style.transform=`translate(${x}px,${y}px)`;}
+base.addEventListener('pointerdown',e=>{dragging=true;base.setPointerCapture(e.pointerId);joyMove(e);});
+base.addEventListener('pointermove',e=>{if(dragging)joyMove(e);});
+const joyRelease=()=>{dragging=false;joy.x=joy.y=0;stick.style.transform='translate(0,0)';};
+base.addEventListener('pointerup',joyRelease);base.addEventListener('pointercancel',joyRelease);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
+if(e.key===' '&&possession&&blue.includes(possession)&&!charging){charging=true;charge=0;updatePower();}
+if(e.key.toLowerCase()==='q')action('switch');
+if(e.key.toLowerCase()==='e')action('pass');
+if(e.key.toLowerCase()==='r')action('through');
+if(e.key.toLowerCase()==='f')action('tackle');
+if(e.key==='Shift')sprinting=true;
+if(e.key.toLowerCase()==='p'||e.key==='Escape')togglePause();});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;
+if(e.key===' '&&charging)doShoot();if(e.key==='Shift')sprinting=false;});
+document.querySelector('#cameraBtn').onclick=()=>{camMode=(camMode+1)%3;
+hint(['跟随视角','转播视角','俯视视角'][camMode]);};
+function togglePause(force){
+if(over&&force===undefined)return;
+paused=force!==undefined?force:!paused;
+document.querySelector('#menu').style.display=paused?'flex':'none';
+document.querySelector('#menuTitle').textContent=over?'比赛结束':'暂停';
+document.querySelector('#menuSub').textContent=over?
+`蓝队 ${score[0]} : ${score[1]} 红队 · ${score[0]>score[1]?'你赢了！🏆':score[0]<score[1]?'红队获胜':'平局'}`:'';}
+document.querySelector('#pauseBtn').onclick=()=>togglePause();
+document.querySelector('#resumeBtn').onclick=()=>{if(over){restartMatch();}else togglePause(false);};
+document.querySelector('#restartBtn').onclick=()=>restartMatch();
+document.querySelectorAll('[data-diff]').forEach(b=>b.onclick=()=>{
+diff=+b.dataset.diff;document.querySelectorAll('[data-diff]').forEach(x=>x.classList.toggle('sel',x===b));
+hint('难度：'+['简单','普通','困难'][diff]);});
+function resetPositions(kickoffTeam){ // 0蓝开球 1红开球
+blue.forEach(p=>{p.position.copy(p.userData.home);p.rotation.set(0,Math.PI/2,0);p.position.y=0;});
+red.forEach(p=>{p.position.copy(p.userData.home);p.rotation.set(0,-Math.PI/2,0);p.position.y=0;});
+ball.position.set(0,P.r,0);P.vel.set(0,0,0);P.spin.set(0,0,0);
+if(kickoffTeam===0){blue[4].position.set(-1.6,0,0);possession=active=blue[4];}
+else{red[4].position.set(1.6,0,0);possession=red[4];active=blue[3];}}
+function restartMatch(){score=[0,0];seconds=0;half=1;over=false;celebrating=0;
+[...blue,...red].forEach(p=>p.userData.stamina=1);
+resetPositions(0);togglePause(false);hint('新比赛开始！');}
+// 进球庆祝（回放式：慢镜+横幅+彩带）
+const banner=document.querySelector('#banner');
+function celebrate(team){
+lastScorer=team;celebrating=2.6;banner.style.display='flex';
+document.querySelector('#bannerTitle').textContent=team===0?'GOAL!':'红队进球';
+document.querySelector('#bannerTitle').style.color=team===0?'#ffd75e':'#ff8a8a';
+document.querySelector('#bannerSub').textContent=`蓝队 ${score[0]} : ${score[1]} 红队`;
+confetti();hint(team===0?'进球啦！':'丢球了，稳住');}
+function confetti(){
+const c=document.createElement('canvas');c.className='confetti';c.width=innerWidth;c.height=innerHeight;
+document.body.appendChild(c);const x=c.getContext('2d');
+const ps=Array.from({length:130},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.4,
+vx:(Math.random()-.5)*3,vy:2+Math.random()*4,s:5+Math.random()*7,
+col:['#ffd75e','#37e08b','#4da3ff','#ff5a5a','#fff'][Math.floor(Math.random()*5)],r:Math.random()*7}));
+const t0=performance.now();
+(function frame(t){x.clearRect(0,0,c.width,c.height);
+ps.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.r+=.08;x.save();x.translate(p.x,p.y);x.rotate(p.r);
+x.fillStyle=p.col;x.fillRect(-p.s/2,-p.s/2,p.s,p.s*.6);x.restore();});
+if(t-t0<2600)requestAnimationFrame(frame);else c.remove();})(t0);}
+// ===== AI =====
+function aiTeam(dt){
+const D=DIFF[diff];aiTimer-=dt;
+const redHas=possession&&red.includes(possession);
+const blueHas=possession&&blue.includes(possession);
+// 队友跑位（蓝队无球/持球都跑位）
+blue.forEach((p,i)=>{if(p===active||p.userData.role==='gk')return;
+let tx=p.userData.home.x+(blueHas?14:4),tz=p.userData.home.z;
+if(p.userData.role==='fwd'){tx=Math.min(42,ball.position.x+16);tz=ball.position.z*.5;}
+if(p.userData.role==='mid'){tx=ball.position.x*.55;tz=ball.position.z*.7+8;}
+if(p.userData.role==='def'){tx=Math.max(-42,ball.position.x*.4-12);}
+const d=new THREE.Vector3(tx-p.position.x,0,tz-p.position.z);
+if(d.length()>2.2)movePlayer(p,d.x,d.z,5.6,dt);else faceBall(p,dt);});
+// 红队
+red.forEach(p=>{
+if(p.userData.role==='gk')return;
+if(p===possession){ // 带球推进+决策
+const goal=new THREE.Vector3(-51,0,0);
+const d=goal.clone().sub(p.position);
+const presser=closest(blue,p.position,true);
+const pressDist=presser.position.distanceTo(p.position);
+if(p.position.x<-32&&Math.random()<dt*1.4){ // 射门
+const dir=new THREE.Vector3(-51,0,(Math.random()-.5)*7).sub(ball.position);dir.y=0;dir.normalize();
+kickBall(dir,17+Math.random()*5,2.5,0);hint('红队射门！');return;}
+if(pressDist<7&&aiTimer<=0){ // 被逼抢传球
+const mates=red.filter(m=>m!==p&&m.userData.role!=='gk');
+const t=mates[Math.floor(Math.random()*mates.length)];
+const dir=t.position.clone().sub(ball.position);const dist=dir.length();dir.normalize();
+dir.z+=(Math.random()-.5)*D.err*2;
+kickBall(dir,Math.min(17,7+dist*.7),.3,0);aiTimer=D.ai;return;}
+movePlayer(p,d.x,d.z*.6,6.4,dt);
+}else if(redHas){ // 接应跑位
+const tx=p.userData.home.x-16,tz=p.userData.home.z*1.1;
+const d=new THREE.Vector3(tx-p.position.x,0,tz-p.position.z);
+if(d.length()>2.4)movePlayer(p,d.x,d.z,5.4,dt);else faceBall(p,dt);
+}else{ // 防守：最近两人压迫，其余回位
+const sorted=red.filter(m=>m.userData.role!=='gk')
+.sort((a,b)=>a.position.distanceTo(ball.position)-b.position.distanceTo(ball.position));
+if(sorted.indexOf(p)<2){const d=ball.position.clone().sub(p.position);
+if(d.length()>1.7)movePlayer(p,d.x,d.z,D.press,dt);}
+else{const d=p.userData.home.clone().sub(p.position);
+if(d.length()>2.4)movePlayer(p,d.x,d.z,5.2,dt);else faceBall(p,dt);}}});
+if(aiTimer<=0)aiTimer=D.ai;}
+function goalkeeperAI(gk,goalX,dt){
+const threat=(goalX>0&&P.vel.x>4)||(goalX<0&&P.vel.x<-4);
+const distToGoal=Math.abs(ball.position.x-goalX);
+let tx=goalX+(goalX>0?-1.6:1.6),tz=THREE.MathUtils.clamp(ball.position.z*.55,-4.2,4.2);
+if(threat&&distToGoal<26){
+const t=distToGoal/Math.max(4,Math.abs(P.vel.x));
+const predZ=ball.position.z+P.vel.z*t;
+tz=THREE.MathUtils.clamp(predZ,-4.6,4.6);
+const reach=DIFF[diff].gk*9;
+if(Math.abs(tz-gk.position.z)>0.4){
+const diveDir=Math.sign(tz-gk.position.z);
+gk.position.z+=diveDir*Math.min(Math.abs(tz-gk.position.z),reach*dt*2.2);
+gk.rotation.z=diveDir*-1.05; // 扑救倾斜
+gk.userData.arms.forEach(a=>a.rotation.z=diveDir*2.4);
+}
+}else{gk.rotation.z*=.85;gk.userData.arms.forEach(a=>a.rotation.z*=.85);
+const d=new THREE.Vector3(tx-gk.position.x,0,tz-gk.position.z);
+if(d.length()>.3)movePlayer(gk,d.x,d.z,6.5,dt);}
+gk.position.x=tx;
+if(!possession&&ball.position.distanceTo(gk.position)<2.1&&Math.abs(P.vel.x)<19){
+possession=gk;P.vel.set(0,0,0);
+setTimeout(()=>{if(possession===gk){const team=gk===blue[0]?blue:red;
+const t=team[3+Math.floor(Math.random()*2)];
+const dir=t.position.clone().sub(ball.position);dir.normalize();
+kickBall(dir,15,4.5,0);hint('门将大脚开球');}},700);}}
+// ===== 物理 =====
+function ballPhysics(dt){
+if(possession){const p=possession;
+const fx=Math.sin(p.rotation.y),fz=Math.cos(p.rotation.y);
+ball.position.set(p.position.x+fx*1.35,P.r,p.position.z+fz*1.35);
+ball.rotation.x+=dt*6;P.vel.set(0,0,0);return;}
+// 马格努斯弧线
+const magnus=new THREE.Vector3().crossVectors(P.spin,P.vel).multiplyScalar(MAGNUS);
+P.vel.addScaledVector(magnus,dt);
+P.vel.y-=GRAV*dt;
+P.vel.multiplyScalar(Math.max(0,1-AIR*dt));
+ball.position.addScaledVector(P.vel,dt);
+// 地面弹跳+滚动摩擦+草地减速
+if(ball.position.y<P.r){ball.position.y=P.r;
+if(P.vel.y<-2.2){P.vel.y=-P.vel.y*REST;P.vel.x*=.82;P.vel.z*=.82;}
+else{P.vel.y=0;const sp=Math.hypot(P.vel.x,P.vel.z);
+if(sp>0){const ns=Math.max(0,sp-ROLL*dt);P.vel.x*=ns/sp;P.vel.z*=ns/sp;}}}
+ball.rotation.x+=P.vel.z*dt/P.r;ball.rotation.z-=P.vel.x*dt/P.r;
+// 门柱/横梁碰撞反弹
+for(const post of POSTS){const d=ball.position.clone().sub(post);d.y=0;
+if(d.length()<P.r+.18&&ball.position.y<4.6){d.normalize();
+const vn=P.vel.x*d.x+P.vel.z*d.z;
+if(vn<0){P.vel.x-=1.75*vn*d.x;P.vel.z-=1.75*vn*d.z;hint('打在门柱上！');}}}
+for(const gx of[-51,51]){if(Math.abs(ball.position.x-gx)<P.r+.18&&
+Math.abs(ball.position.z)<5.2&&Math.abs(ball.position.y-4.4)<P.r+.18&&P.vel.y>0){
+P.vel.y*=-.6;hint('横梁！');}}
+// 球员碰撞（挡球/反弹）
+for(const p of[...blue,...red]){if(p===possession)continue;
+const d=ball.position.clone().sub(p.position);d.y=0;const dist=d.length();
+if(dist<P.r+.75&&ball.position.y<3.4){
+const speed=P.vel.length();
+if(speed<8.5){possession=p;if(blue.includes(p)&&p.userData.role!=='gk')active=p;
+if(p===passTarget)hint('接球成功');}
+else{d.normalize();const vn=P.vel.x*d.x+P.vel.z*d.z;
+if(vn<0){P.vel.x-=1.55*vn*d.x;P.vel.z-=1.55*vn*d.z;P.vel.multiplyScalar(.62);
+hint('被挡出来了');}}}}}
+// 进球/出界
+function checkBounds(){
+if(Math.abs(ball.position.x)>51){
+if(Math.abs(ball.position.z)<5&&ball.position.y<4.4){
+const team=ball.position.x>0?0:1;score[team]++;celebrate(team);return;}
+hint(ball.position.x>0?'球门球（红队）':'球门球（蓝队）');
+resetPositions(ball.position.x>0?1:0);return;}
+if(Math.abs(ball.position.z)>34){
+hint('出界 · 界外球');ball.position.z=Math.sign(ball.position.z)*32;
+ball.position.x=THREE.MathUtils.clamp(ball.position.x,-45,45);
+P.vel.set(0,0,0);possession=closest(ball.position.x>0?red:blue,ball.position,true);
+if(blue.includes(possession))active=possession;}}
+// ===== 主循环 =====
+let lastScorer=0;
+resetPositions(0);
+function animate(){requestAnimationFrame(animate);
+const rawDt=Math.min(clockT.getDelta(),.04);
+const dt=celebrating>0?rawDt*.35:rawDt; // 进球慢镜回放感
+if(!paused&&!over){
+if(celebrating>0){celebrating-=rawDt;
+if(celebrating<=0){banner.style.display='none';
+resetPositions(score[0]+score[1]>=0?(lastScorer===0?1:0):0);}}
+else{
+seconds+=dt;
+if(seconds>=HALF_LEN){if(half===1){half=2;seconds=0;hint('下半场开始！',3);resetPositions(1);}
+else{over=true;togglePause(true);hint('全场比赛结束',4);}}
+// 蓄力
+if(charging){charge=Math.min(1,charge+dt/1.15);updatePower();
+if(charge>=1)doShoot();}
+// 玩家移动+体力
+let dx=joy.x+(keys.d?1:0)-(keys.a?1:0);
+let dz=joy.y+(keys.s?1:0)-(keys.w?1:0);
+const st=active.userData;
+const canSprint=sprinting&&st.stamina>.02&&(dx||dz);
+if(canSprint)st.stamina=Math.max(0,st.stamina-.17*dt);
+else st.stamina=Math.min(1,st.stamina+((dx||dz)?.028:.07)*dt);
+const speed=(canSprint?12.6:7.8)*(st.stamina<.25?.8:1);
+movePlayer(active,dx,dz,speed,dt);
+document.querySelector('#staminaBar').style.width=(st.stamina*100)+'%';
+document.querySelector('#staminaBar').style.background=st.stamina<.25?'#ff5a5a':'linear-gradient(90deg,#37e08b,#b7f04a)';
+aiTeam(dt);
+goalkeeperAI(blue[0],-51,dt);goalkeeperAI(red[0],51,dt);
+ballPhysics(dt);checkBounds();
+if(hintTimer>0){hintTimer-=dt;if(hintTimer<=0)hintEl.textContent=
+possession&&blue.includes(possession)?'蓝队控球 · 进攻！':
+possession?'红队控球 · 上抢！':'无球 · 抢第二落点';}
+}}
+// 指示圈跟随+呼吸
+ring.position.set(active.position.x,.05,active.position.z);
+const pulse=1+Math.sin(performance.now()*.006)*.08;ring.scale.set(pulse,pulse,1);
+// HUD
+document.querySelector('#score').textContent=score.join(' : ');
+const mm=String(Math.floor(seconds/60)).padStart(2,'0'),ss=String(Math.floor(seconds%60)).padStart(2,'0');
+document.querySelector('#clock').textContent=`${mm}:${ss} · ${half===1?'上半场':'下半场'}`;
+// 镜头
+let desired,look;
+if(camMode===0){desired=active.position.clone().add(new THREE.Vector3(-15,12.5,15));look=active.position;}
+else if(camMode===1){desired=new THREE.Vector3(ball.position.x*.45,58,62);look=ball.position;}
+else{desired=new THREE.Vector3(0,95,.01);look=new THREE.Vector3(0,0,0);}
+camera.position.lerp(desired,celebrating>0?.03:.06);camera.lookAt(look);
+renderer.render(scene,camera);}
+
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script></body></html>
