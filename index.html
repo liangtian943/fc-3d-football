@@ -294,72 +294,76 @@ t.repeat.set(2,2);t.colorSpace=THREE.SRGBColorSpace;return t;}
 const fabricTex=fabricTexture();
 function createPlayer(idx,isGK){
 const g=new THREE.Group();const body=new THREE.Group();g.add(body);
+/* 新球员模型：椭球躯干/头 + 两段四肢，整体缩放贴合现有球场比例 */
+const model=new THREE.Group();model.scale.setScalar(1.48);model.position.y=-.095;body.add(model);
+const torso=new THREE.Group();model.add(torso);
 const kitMat=()=>new THREE.MeshStandardMaterial({color:0xffffff,map:fabricTex,
 bumpMap:fabricTex,bumpScale:.25,roughness:.88});
 const shirtMat=kitMat(),shortsMat=kitMat(),socksMat=kitMat();
-const skin=new THREE.MeshStandardMaterial({color:SKINS[idx%5],roughness:.62});
-const hairMat=new THREE.MeshStandardMaterial({color:[0x14100c,0x2a1c10,0x0a0a0a,0x3a2a18,0x14100c][idx%5],roughness:.92});
-const add=(parent,o,x,y,z)=>{o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o;};
-/* 躯干：胶囊收腰+肩，接近真人比例（总高约3.6） */
-const torso=add(body,new THREE.Mesh(new THREE.CapsuleGeometry(.44,.78,6,16),shirtMat),0,2.24,0);
-torso.scale.set(1.22,1,.74);
-const shoulders=add(body,new THREE.Mesh(new THREE.CapsuleGeometry(.21,.72,4,12),shirtMat),0,2.78,0);
-shoulders.rotation.z=Math.PI/2;shoulders.scale.set(1,1,.8);
-const hips=add(body,new THREE.Mesh(new THREE.CapsuleGeometry(.4,.3,4,14),shortsMat),0,1.52,0);
-hips.scale.set(1.14,1,.78);
-add(body,new THREE.Mesh(new THREE.CylinderGeometry(.15,.17,.3,10),skin),0,2.98,0); /* 脖子 */
-const head=add(body,new THREE.Mesh(new THREE.SphereGeometry(.315,22,18),skin),0,3.3,0);
-head.scale.set(.92,1.08,.98);
-for(let s of[-1,1]){ /* 眼睛+耳朵 */
-const eye=new THREE.Mesh(new THREE.SphereGeometry(.032,8,6),
-new THREE.MeshStandardMaterial({color:0x16120e,roughness:.35}));
-eye.position.set(s*.105,3.34,.285);body.add(eye);
-add(body,new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),skin),s*.29,3.3,0);}
-const nose=add(body,new THREE.Mesh(new THREE.ConeGeometry(.045,.13,8),skin),0,3.24,.31);
-nose.rotation.x=Math.PI/2.4;
-if(idx%5!==3){const hair=add(body,new THREE.Mesh(new THREE.SphereGeometry(.33,20,14),hairMat),0,3.42,-.045);
-hair.scale.set(.96,.78,1);
-if(idx%5===1){const mohawk=add(body,new THREE.Mesh(new THREE.BoxGeometry(.13,.3,.5),hairMat),0,3.62,-.02);
-mohawk.rotation.x=-.12;}}
+const skin=new THREE.MeshStandardMaterial({color:SKINS[idx%5],roughness:.8});
+const hairMat=new THREE.MeshStandardMaterial({color:[0x201a17,0x2a1c10,0x0a0a0a,0x3a2a18,0x201a17][idx%5],roughness:.92});
+const shoeMat=new THREE.MeshStandardMaterial({color:idx%2?0xffd75e:0x161616,roughness:.45});
+function ellipsoid(parent,x,y,z,sx,sy,sz,mat){
+const m=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),mat);
+m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;parent.add(m);return m;}
+function limb(parent,a,b,r1,r2,mat){
+const direction=new THREE.Vector3().subVectors(b,a);
+const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,direction.length(),20),mat);
+mesh.position.copy(a).add(b).multiplyScalar(.5);
+mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());
+mesh.castShadow=true;parent.add(mesh);return mesh;}
+/* 躯干、颈部、头、头发、眼睛 */
+ellipsoid(torso,0,1.48,0,.30,.43,.19,shirtMat);
+ellipsoid(torso,0,1.94,0,.105,.13,.105,skin);
+ellipsoid(torso,0,2.20,0,.17,.22,.16,skin);
+ellipsoid(torso,0,2.34,-.015,.174,.105,.165,hairMat);
+for(const x of[-.065,.065])
+ellipsoid(torso,x,2.22,.145,.018,.012,.012,
+new THREE.MeshStandardMaterial({color:0x171717,roughness:.35}));
 /* 条纹胸片（巴萨）前后各一，默认隐藏，带面料褶皱 */
 const stripeMat=new THREE.MeshStandardMaterial({map:null,bumpMap:fabricTex,bumpScale:.25,roughness:.88});
-const stripeF=new THREE.Mesh(new THREE.PlaneGeometry(1.02,1.3),stripeMat);
-stripeF.position.set(0,2.26,.345);stripeF.visible=false;body.add(stripeF);
-const stripeB=stripeF.clone();stripeB.position.z=-.345;stripeB.rotation.y=Math.PI;stripeB.visible=false;body.add(stripeB);
+const stripeF=new THREE.Mesh(new THREE.PlaneGeometry(.54,.8),stripeMat);
+stripeF.position.set(0,1.48,.198);stripeF.visible=false;torso.add(stripeF);
+const stripeB=stripeF.clone();stripeB.position.z=-.198;stripeB.rotation.y=Math.PI;stripeB.visible=false;torso.add(stripeB);
 /* 背后大号码 */
 const numCv=document.createElement('canvas');numCv.width=numCv.height=128;
 const numTex=new THREE.CanvasTexture(numCv);
-const badge=new THREE.Mesh(new THREE.PlaneGeometry(.68,.85),
+const badge=new THREE.Mesh(new THREE.PlaneGeometry(.44,.55),
 new THREE.MeshBasicMaterial({map:numTex,transparent:true}));
-badge.position.set(0,2.36,-.35);badge.rotation.y=Math.PI;body.add(badge);
+badge.position.set(0,1.54,-.2);badge.rotation.y=Math.PI;torso.add(badge);
 g.userData.legs=[];g.userData.arms=[];g.userData.forearms=[];g.userData.shins=[];
-for(let s of[-1,1]){
-/* 手臂两段：上臂（袖子+皮肤）+肘+前臂+手 */
-const arm=new THREE.Group();arm.position.set(s*.6,2.8,0);arm.rotation.z=s*.10;body.add(arm);
-add(arm,new THREE.Mesh(new THREE.CylinderGeometry(.185,.16,.46,12),shirtMat),0,-.2,0);
-add(arm,new THREE.Mesh(new THREE.CylinderGeometry(.125,.115,.34,10),skin),0,-.56,0);
-const elbow=new THREE.Group();elbow.position.y=-.72;arm.add(elbow);
-add(elbow,new THREE.Mesh(new THREE.CylinderGeometry(.105,.09,.52,10),skin),0,-.26,0);
-add(elbow,new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),
-isGK?new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:.7}):skin),0,-.58,0);
-g.userData.arms.push(arm);g.userData.forearms.push(elbow);
-/* 腿两段：大腿（短裤腿+皮肤）+膝+小腿球袜+球鞋 */
-const leg=new THREE.Group();leg.position.set(s*.25,1.42,0);body.add(leg);
-add(leg,new THREE.Mesh(new THREE.CylinderGeometry(.235,.205,.44,12),shortsMat),0,-.2,0);
-add(leg,new THREE.Mesh(new THREE.CylinderGeometry(.175,.145,.4,12),skin),0,-.58,0);
-const knee=new THREE.Group();knee.position.y=-.78;leg.add(knee);
-add(knee,new THREE.Mesh(new THREE.CylinderGeometry(.135,.105,.56,12),socksMat),0,-.28,0);
-const shoe=add(knee,new THREE.Mesh(new THREE.BoxGeometry(.27,.15,.52),
-new THREE.MeshStandardMaterial({color:idx%2?0xffd75e:0x14161c,roughness:.45})),0,-.6,.11);
-shoe.rotation.x=-.06;
-g.userData.legs.push(leg);g.userData.shins.push(knee);}
+for(const side of[-1,1]){
+/* 手臂关节：肩→上臂（球衣袖）→肘→前臂→手/门将手套 */
+const shoulder=new THREE.Group();shoulder.position.set(side*.31,1.76,0);torso.add(shoulder);
+ellipsoid(shoulder,0,0,0,.12,.13,.12,shirtMat);
+limb(shoulder,new THREE.Vector3(0,-.05,0),
+new THREE.Vector3(side*.02,-.34,0),.085,.065,shirtMat);
+const elbow=new THREE.Group();elbow.position.set(side*.02,-.34,0);shoulder.add(elbow);
+ellipsoid(elbow,0,0,0,.067,.07,.067,skin);
+limb(elbow,new THREE.Vector3(0,0,0),
+new THREE.Vector3(side*.02,-.30,0),.06,.045,skin);
+ellipsoid(elbow,side*.02,-.34,0,.055,.065,.05,
+isGK?new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:.7}):skin);
+g.userData.arms.push(shoulder);g.userData.forearms.push(elbow);
+/* 腿部关节：髋→大腿（短裤）→膝→小腿（球袜）→球鞋 */
+const hip=new THREE.Group();hip.position.set(side*.13,1.03,0);model.add(hip);
+limb(hip,new THREE.Vector3(0,0,0),new THREE.Vector3(0,-.40,0),.115,.085,shortsMat);
+const knee=new THREE.Group();knee.position.y=-.42;hip.add(knee);
+ellipsoid(knee,0,0,0,.085,.09,.09,skin);
+limb(knee,new THREE.Vector3(0,0,0),new THREE.Vector3(0,-.38,0),.075,.05,socksMat);
+ellipsoid(knee,0,-.41,.035,.065,.08,.07,socksMat);
+ellipsoid(knee,0,-.49,.12,.075,.055,.16,shoeMat);
+g.userData.legs.push(hip);g.userData.shins.push(knee);}
+/* 腰部 */
+ellipsoid(torso,0,1.08,0,.24,.16,.17,shortsMat);
 /* 名牌小字 */
 const nameCv=document.createElement('canvas');nameCv.width=256;nameCv.height=52;
 const nameTex=new THREE.CanvasTexture(nameCv);
 const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:nameTex,transparent:true,depthTest:false}));
 sp.scale.set(3.2,.65,1);sp.position.y=4.12;g.add(sp);
 Object.assign(g.userData,{anim:Math.random()*6,stamina:1,home:new THREE.Vector3(),role:'mid',
-body,movingAt:0,runNorm:0,phase:Math.random()*6,
+body,torso,model,movingAt:0,runNorm:0,phase:Math.random()*6,
+action:'idle',actionTime:Math.random()*6,kickPower:0,
 shirtMat,shortsMat,socksMat,stripeMat,stripeF,stripeB,numCv,numTex,nameCv,nameTex,isGK,name:''});
 return g;}
 const blue=[],red=[]; // blue=我方(左→右攻) red=对方
@@ -448,32 +452,50 @@ p.position.x=THREE.MathUtils.clamp(p.position.x,-49.5,49.5);
 p.position.z=THREE.MathUtils.clamp(p.position.z,-33.5,33.5);
 const u=p.userData;u.movingAt=performance.now();
 u.runNorm=Math.min(1,speed/11);
-u.phase+=dt*(4.2+speed*1.05); /* 步频随速度 */
-const amp=.38+u.runNorm*.5,ph=u.phase;
+if(u.kickPower<=0)u.action=speed<6.8?'walk':'run'; /* 动作系统：行走/奔跑 */
+const running=u.action==='run';
+u.phase+=dt*(running?11.5:7.2);u.actionTime+=dt;
+const amp=running?.65:.35,ph=u.phase; /* 奔跑摆幅.65 / 行走.35 */
 u.legs.forEach((l,i)=>{const s=Math.sin(ph+i*Math.PI);
-l.rotation.x=s*amp;                                   /* 抬腿/后蹬 */
-u.shins[i].rotation.x=.18+Math.max(0,-Math.cos(ph+i*Math.PI))*(.55+u.runNorm*.85);}); /* 膝弯曲 */
-u.arms.forEach((a,i)=>{a.rotation.x=Math.sin(ph+(i?0:Math.PI))*(.3+u.runNorm*.45); /* 摆臂与腿反相 */
-u.forearms[i].rotation.x=-.55-u.runNorm*.5+Math.sin(ph+(i?0:Math.PI))*.22;});     /* 肘弯曲 */
-u.body.position.y=Math.abs(Math.sin(ph))*(.05+u.runNorm*.13);  /* 跑动起伏 */
-u.body.rotation.x=.06+u.runNorm*.17;                            /* 前倾 */
-u.body.rotation.z=Math.sin(ph)*.045;                            /* 左右摆 */
-u.body.rotation.y=Math.sin(ph)*.09;}                            /* 肩髋扭转 */
-/* 待机：呼吸起伏+四肢回正（不碰门将扑救/庆祝的rotation.z） */
-function updateBodies(){
+l.rotation.x=s*amp;
+u.shins[i].rotation.x=.14+Math.max(0,-Math.cos(ph+i*Math.PI))*(running?.95:.45);});
+u.arms.forEach((a,i)=>{a.rotation.x=Math.sin(ph+(i?0:Math.PI))*amp;
+u.forearms[i].rotation.x=(running?-.85:-.35)+Math.sin(ph+(i?0:Math.PI))*.18;});
+u.torso.position.y=running?Math.abs(Math.sin(ph))*.045:Math.abs(Math.sin(ph))*.018;
+u.body.position.y=running?Math.abs(Math.sin(ph))*.1:Math.abs(Math.sin(ph))*.03;
+u.body.rotation.x=running?.16:.05;
+u.body.rotation.z=Math.sin(ph)*.04;
+u.body.rotation.y=Math.sin(ph)*.08;}
+/* 动作系统：站立呼吸 / 射门摆腿（行走奔跑在 movePlayer） */
+function setPlayerAction(p,action){const u=p.userData;u.action=action;u.actionTime=0;
+if(action==='kick')u.kickPower=1;}
+function updateBodies(dt=.016){
 const now=performance.now();
-for(const p of[...blue,...red]){const u=p.userData;
+for(const p of[...blue,...red]){const u=p.userData;u.actionTime+=dt;
+if(u.kickPower>0){ /* 射门：右腿前摆，躯干跟转，手臂反向平衡 */
+u.action='kick';u.kickPower=Math.max(0,u.kickPower-dt*2.3);
+const swing=-Math.sin((1-u.kickPower)*Math.PI)*1.2;
+u.legs[1].rotation.x=swing;u.shins[1].rotation.x=.25+Math.abs(swing)*.35;
+u.legs[0].rotation.x*=.85;u.shins[0].rotation.x*=.85;
+u.arms.forEach((a,i)=>{a.rotation.x=(i?-.5:.65)*Math.sin((1-u.kickPower)*Math.PI);});
+u.body.rotation.y=-.28*Math.sin((1-u.kickPower)*Math.PI);
+u.body.rotation.x=.12*Math.sin((1-u.kickPower)*Math.PI);
+if(u.kickPower===0)u.action='idle';
+continue;}
 if(now-u.movingAt<140)continue;
-u.runNorm*=.9;
+u.action='idle';u.runNorm*=.9;
 u.legs.forEach((l,i)=>{l.rotation.x*=.88;u.shins[i].rotation.x*=.88;});
-u.arms.forEach((a,i)=>{a.rotation.x*=.88;u.forearms[i].rotation.x+=(-.28-u.forearms[i].rotation.x)*.12;});
+u.arms.forEach((a,i)=>{a.rotation.x*=.88;a.rotation.z*=.88;
+u.forearms[i].rotation.x+=(-.22-u.forearms[i].rotation.x)*.12;});
+u.torso.position.y=Math.sin(now*.0016+u.anim)*.012;
 u.body.position.y=Math.sin(now*.0016+u.anim)*.022;
 u.body.rotation.x*=.9;u.body.rotation.z=Math.sin(now*.0011+u.anim)*.014;u.body.rotation.y*=.9;}}
 function faceBall(p,dt){const d=ball.position.clone().sub(p.position);
 const tr=Math.atan2(d.x,d.z);let dr=tr-p.rotation.y;
 while(dr>Math.PI)dr-=2*Math.PI;while(dr<-Math.PI)dr+=2*Math.PI;
 p.rotation.y+=dr*Math.min(1,dt*8);}
-function kickBall(dir,power,lift,curve){P.vel.copy(dir).multiplyScalar(power);
+function kickBall(dir,power,lift,curve){if(possession)setPlayerAction(possession,'kick');
+P.vel.copy(dir).multiplyScalar(power);
 P.vel.y=lift;P.spin.set(0,curve||0,0);possession=null;passTarget=null;}
 function pickPassTarget(through,far){
 const mates=blue.filter(p=>p!==possession&&p.userData.role!=='gk');
@@ -510,6 +532,7 @@ if(type==='pass')doPass(false);
 if(type==='through')doPass(true);
 if(type==='tackle'){const enemy=closest(red,active.position,true);
 const d=enemy.position.distanceTo(active.position);
+setPlayerAction(active,'kick');
 active.position.add(new THREE.Vector3(Math.sin(active.rotation.y),0,Math.cos(active.rotation.y)).multiplyScalar(1.6));
 if(possession&&red.includes(possession)&&d<4.2){
 if(Math.random()<.72){possession=active;hint('抢断成功！');}
@@ -750,7 +773,7 @@ if(started&&!paused&&!over){
 if(celebrating>0){celebrating-=rawDt;
 if(celebrant&&(celeJump>0||celebrating>1.8)){
 celebrant.position.y=Math.abs(Math.sin(performance.now()*.008))*1.1;
-celebrant.userData.arms.forEach(a=>a.rotation.z=2.6);}
+celebrant.userData.arms.forEach((a,i)=>a.rotation.z=i?2.6:-2.6);}
 if(celebrating<=0){if(celebrant){celebrant.position.y=0;
 celebrant.userData.arms.forEach(a=>a.rotation.z=0);celebrant=null;celeJump=0;}
 banner.style.display='none';resetPositions(lastScorer===0?1:0);}}
@@ -797,7 +820,7 @@ desired=active.position.clone().add(new THREE.Vector3(-14*camScale,11*camScale,1
 look=active.position;}
 else{desired=new THREE.Vector3(0,92*camScale,.01);look=new THREE.Vector3(0,0,0);}
 camera.position.lerp(desired,celebrating>0?.045:.07);
-updateBodies();
+updateBodies(rawDt);
 /* 转播镜头微晃：手持呼吸感，俯视时减弱 */
 const tNow=performance.now()*.001,shake=camMode===2?.015:.055;
 camera.position.x+=Math.sin(tNow*1.7)*shake+Math.sin(tNow*4.3)*shake*.35;
