@@ -586,7 +586,7 @@ p.rotation.y+=dr*Math.min(1,dt*8);}
 function kickBall(dir,power,lift,curve){if(possession)setPlayerAction(possession,'kick');
 lastKicker=possession;kickAt=performance.now();
 P.vel.copy(dir).multiplyScalar(power);
-P.vel.y=lift;P.spin.set(0,curve||0,0);possession=null;}
+P.vel.y=lift;P.spin.set(0,curve||0,0);possession=null;passTarget=null;}
 function pickPassTarget(through,far){
 const mates=blue.filter(p=>p!==possession&&p.userData.role!=='gk');
 const aim=new THREE.Vector3(joy.x||1,0,joy.y).normalize();
@@ -616,7 +616,7 @@ hint(lob?'传中/高吊！':through?'直塞！前插接应':far?'长传找远端
 function updatePower(){document.querySelector('#powerWrap').style.display=charging?'block':'none';
 document.querySelector('#powerBar').style.width=(charge*100)+'%';}
 function doShoot(){
-if(!possession||!blue.includes(possession))return;
+if(!possession||!blue.includes(possession)){charge=0;charging=false;shootMode='';updatePower();arrow.visible=false;passRing.visible=false;return;}
 const aimZ=THREE.MathUtils.clamp(joy.y*6.2+(joy.x<-.4?-Math.sign(ball.position.z||1)*1.2:0),-4.55,4.55)+(Math.random()-.5)*(charge>.85?2.4:.5);
 const dir=new THREE.Vector3(51,0,aimZ).sub(ball.position);dir.y=0;dir.normalize();
 let power=13+charge*13,lift=2.2+charge*5.5,curve=-joy.y*charge*26;
@@ -715,6 +715,8 @@ function resetPositions(kickoffTeam){
 blue.forEach(p=>{p.position.copy(p.userData.home);p.position.y=0;p.rotation.set(0,Math.PI/2,0);});
 red.forEach(p=>{p.position.copy(p.userData.home);p.position.y=0;p.rotation.set(0,-Math.PI/2,0);});
 ball.position.set(0,P.r,0);P.vel.set(0,0,0);P.spin.set(0,0,0);
+passTarget=null;lastKicker=null;charge=0;charging=false;passKind='';arrow.visible=false;passRing.visible=false;updatePower();
+[...blue,...red].forEach(p=>{p.rotation.z=0;p.userData.arms.forEach(a=>a.rotation.z=0);p.userData.holdToken=(p.userData.holdToken||0)+1;});
 if(kickoffTeam===0){blue[4].position.set(-1.6,0,0);possession=active=blue[4];}
 else{red[4].position.set(1.6,0,0);possession=red[4];active=blue[3];}}
 function restartMatch(){score=[0,0];seconds=0;half=1;over=false;celebrating=0;
@@ -780,11 +782,27 @@ if(d.length()>1.7)movePlayer(p,d.x,d.z,D.press,dt);}
 else{const d=p.userData.home.clone().sub(p.position);
 if(d.length()>2.4)movePlayer(p,d.x,d.z,5.2,dt);else faceBall(p,dt);}}});
 if(aiTimer<=0)aiTimer=D.ai;}
+/* 门将开球后1000ms内不回抓：旧版球还在2.1米内被自己重新没收，700ms一循环卡死 */
+const gkGraceOk=(gk,now)=>!(lastKicker===gk&&now-kickAt<1000);
+function gkKick(gk,goalX){
+if(possession!==gk)return;
+gk.userData.holdToken=(gk.userData.holdToken||0)+1;
+const team=gk===blue[0]?blue:red;
+const t=team[3+((Math.random()*2)|0)];
+const dir=t.position.clone().sub(ball.position);dir.y=0;
+const dist=dir.length();dir.normalize();
+kickBall(dir,Math.min(18,Math.max(14,dist*.55)),4.5,0);
+passTarget=t;passGraceUntil=performance.now()+380;
+hint('门将大脚开球');}
 function goalkeeperAI(gk,goalX,dt){
 const threat=(goalX>0&&P.vel.x>4)||(goalX<0&&P.vel.x<-4);
 const distToGoal=Math.abs(ball.position.x-goalX);
 const tx=goalX+(goalX>0?-1.6:1.6);
 let tz=THREE.MathUtils.clamp(ball.position.z*.55,-4.2,4.2);
+if(possession===gk){ /* 持球：站稳面向场内，等大脚开球，不再乱扑 */
+gk.position.x=tx;gk.rotation.z*=.8;
+gk.rotation.y=goalX>0?-Math.PI/2:Math.PI/2;
+gk.userData.arms.forEach(a=>a.rotation.z*=.8);return;}
 if(threat&&distToGoal<26){
 const t=distToGoal/Math.max(4,Math.abs(P.vel.x));
 tz=THREE.MathUtils.clamp(ball.position.z+P.vel.z*t,-4.6,4.6);
@@ -795,12 +813,31 @@ gk.rotation.z=diveDir*-1.05;gk.userData.arms.forEach(a=>a.rotation.z=diveDir*2.4
 const d=new THREE.Vector3(tx-gk.position.x,0,tz-gk.position.z);
 if(d.length()>.3)movePlayer(gk,d.x,d.z,6.5,dt);}
 gk.position.x=tx;
-if(!possession&&ball.position.distanceTo(gk.position)<2.1&&Math.abs(P.vel.x)<19){
-possession=gk;P.vel.set(0,0,0);
-setTimeout(()=>{if(possession===gk){const team=gk===blue[0]?blue:red;
-const t=team[3+((Math.random()*2)|0)];
-const dir=t.position.clone().sub(ball.position);dir.normalize();
-kickBall(dir,15,4.5,0);hint('门将大脚开球');}},700);}}
+/* 带球贴到门将身上：把持球人沿径向推出1.75米，能横移/传射，不重叠卡死 */
+if(possession&&possession!==gk){
+const dx=possession.position.x-gk.position.x,dz=possession.position.z-gk.position.z;
+const dd=Math.hypot(dx,dz);
+if(dd<1.75){const ux=dd>.01?dx/dd:(goalX>0?-1:1),uz=dd>.01?dz/dd:0;
+possession.position.x=THREE.MathUtils.clamp(gk.position.x+ux*1.75,-49.5,49.5);
+possession.position.z=THREE.MathUtils.clamp(gk.position.z+uz*1.75,-33.5,33.5);}
+return;}
+if(possession)return;
+const now=performance.now(),dist=ball.position.distanceTo(gk.position);
+if(dist>2.15||!gkGraceOk(gk,now))return;
+if(now<passGraceUntil&&passTarget&&passTarget!==gk)return; /* 传球保护期不截 */
+const speed=P.vel.length(),toward=goalX>0?P.vel.x>1.5:P.vel.x<-1.5;
+if(speed<7.5||(toward&&speed<14.5&&ball.position.y<3.2)){ /* 慢球/中速射门：没收 */
+possession=gk;P.vel.set(0,0,0);passTarget=null;
+gk.rotation.z=0;gk.rotation.y=goalX>0?-Math.PI/2:Math.PI/2;
+gk.userData.arms.forEach(a=>a.rotation.z=0);
+hint('门将没收');
+const tok=(gk.userData.holdToken=(gk.userData.holdToken||0)+1);
+setTimeout(()=>{if(possession===gk&&gk.userData.holdToken===tok)gkKick(gk,goalX);},700);}
+else if(toward&&dist<1.7&&now-(gk.userData.saveAt||0)>600){ /* 大力射门：扑出不没收 */
+gk.userData.saveAt=now;lastKicker=gk;kickAt=now;
+P.vel.x=(goalX>0?-1:1)*Math.max(6,Math.abs(P.vel.x)*.45);
+P.vel.z+=(ball.position.z>=gk.position.z?1:-1)*5;
+P.vel.y=Math.max(P.vel.y,2.5);hint('门将扑出！');}}
 /* ================= 真实物理 ================= */
 function ballPhysics(dt){
 if(possession){const p=possession,u=p.userData;
@@ -831,9 +868,10 @@ P.vel.y*=-.6;hint('横梁！');}
 for(const p of[...blue,...red]){if(p===lastKicker&&performance.now()-kickAt<450)continue;
 if(passTarget&&p!==passTarget&&performance.now()<passGraceUntil)continue; /* 传球保护期 */const d=ball.position.clone().sub(p.position);d.y=0;
 if(d.length()<P.r+.75&&ball.position.y<3.4){
-if(P.vel.length()<8.5||(p===passTarget&&P.vel.length()<15)){possession=p;passTarget=null;
+if(P.vel.length()<8.5||(p===passTarget&&P.vel.length()<15)){const wasTarget=p===passTarget;
+possession=p;passTarget=null;
 if(blue.includes(p)&&p.userData.role!=='gk')active=p;
-if(p===passTarget)hint('接球成功');}
+if(wasTarget)hint('接球成功');}
 else{d.normalize();const vn=P.vel.x*d.x+P.vel.z*d.z;
 if(vn<0){P.vel.x-=1.55*vn*d.x;P.vel.z-=1.55*vn*d.z;P.vel.multiplyScalar(.62);
 hint('被挡出来了');}}}}}
@@ -847,6 +885,59 @@ ball.position.z=Math.sign(ball.position.z)*32;
 ball.position.x=THREE.MathUtils.clamp(ball.position.x,-45,45);
 P.vel.set(0,0,0);possession=closest(ball.position.x>0?red:blue,ball.position,true);
 if(blue.includes(possession))active=possession;}}
+/* ================= 自动检修：卡死检测/自动恢复/报错捕获 ================= */
+const wd={lastCheck:0,looseSince:0,gkSince:0,chargeSince:0,fixes:0};
+window.__errors=[];
+addEventListener('error',e=>{window.__errors.push(String(e.message||e));
+console.error('[自动检修]捕获报错',e.message);
+charge=0;charging=false;passKind='';updatePower();arrow.visible=false;passRing.visible=false;});
+addEventListener('unhandledrejection',e=>{window.__errors.push(String(e.reason||e));
+console.error('[自动检修]未处理Promise报错',e.reason);});
+function watchdog(now){
+if(now-wd.lastCheck<500)return;wd.lastCheck=now;
+const bad=v=>!Number.isFinite(v);
+if(bad(ball.position.x)||bad(ball.position.z)||bad(P.vel.x)||
+[...blue,...red].some(p=>bad(p.position.x)||bad(p.position.z))){
+wd.fixes++;resetPositions(0);hint('自动检修：位置异常已重置');return;}
+if(Math.abs(ball.position.x)>58||Math.abs(ball.position.z)>42||ball.position.y>18){
+wd.fixes++;possession=active;P.vel.set(0,0,0);
+ball.position.set(active.position.x+1,P.r,active.position.z);
+hint('自动检修：球飞出异常区已恢复');return;}
+if(possession&&possession.userData.role==='gk'){ /* 门将持球超时强制开球 */
+if(!wd.gkSince)wd.gkSince=now;
+else if(now-wd.gkSince>2500){wd.gkSince=0;wd.fixes++;
+gkKick(possession,possession===blue[0]?-51:51);}}
+else wd.gkSince=0;
+if(!possession&&P.vel.length()<.35&&celebrating<=0){ /* 死球超时给最近球员 */
+if(!wd.looseSince)wd.looseSince=now;
+else if(now-wd.looseSince>4000){wd.looseSince=0;wd.fixes++;
+possession=closest(ball.position.x>0?red:blue,ball.position,true);
+if(blue.includes(possession))active=possession;
+hint('自动检修：死球已恢复');}}
+else wd.looseSince=0;
+if(charging){if(!wd.chargeSince)wd.chargeSince=now;
+else if(now-wd.chargeSince>2500){wd.chargeSince=0;wd.fixes++;doShoot();}}
+else wd.chargeSince=0;
+if(possession&&ball.position.distanceTo(possession.position)>5){ /* 球与持球人脱节吸附回 */
+wd.fixes++;ball.position.set(
+possession.position.x+Math.sin(possession.rotation.y),P.r,
+possession.position.z+Math.cos(possession.rotation.y));}}
+window.__selfTest=()=>{const r=[],ck=(n,ok)=>r.push({name:n,ok:!!ok});
+ck('比赛模式>=4',MODES.length>=4);
+ck('每模式阵容5+5',MODES.every(m=>m.a.names.length===5&&m.b.names.length===5));
+ck('场上10人',blue.length+red.length===10);
+ck('球位置有限',Number.isFinite(ball.position.x)&&Number.isFinite(ball.position.z));
+const _lk=lastKicker,_ka=kickAt,_now=performance.now();
+lastKicker=red[0];kickAt=_now;ck('门将大脚后防回抓',!gkGraceOk(red[0],_now));
+kickAt=_now-1500;ck('门将宽限期后可没收',gkGraceOk(red[0],_now));
+lastKicker=_lk;kickAt=_ka;
+const _night=isNight;setDayNight(!_night);
+ck('白天夜间可切换',isNight!==_night);setDayNight(_night);
+ck('昼夜恢复原状',isNight===_night);
+ck('固定横屏逻辑在',typeof fitCamera==='function'&&typeof stageDims==='function');
+ck('自动检修看门狗在',typeof watchdog==='function');
+ck('报错捕获在',Array.isArray(window.__errors));
+console.table(r);return r;};
 /* 雷达 */
 let radarTick=0;
 (function(){const rc=document.querySelector('#radar'),rx=rc.getContext('2d');
@@ -906,7 +997,7 @@ const sb=document.querySelector('#staminaBar');
 sb.style.width=(st.stamina*100)+'%';
 sb.style.background=st.stamina<.25?'#ff5a5a':'linear-gradient(90deg,#37e08b,#b7f04a)';
 aiTeam(dt);goalkeeperAI(blue[0],-51,dt);goalkeeperAI(red[0],51,dt);
-ballPhysics(dt);checkBounds();
+ballPhysics(dt);checkBounds();watchdog(performance.now());
 if(hintTimer>0){hintTimer-=dt;if(hintTimer<=0)hintEl.textContent=
 possession&&blue.includes(possession)?mode.a.abbr+' 控球 · 进攻！':
 possession?mode.b.abbr+' 控球 · 上抢！':'无球 · 抢第二落点';}
@@ -943,7 +1034,8 @@ window.__game={get state(){return{started,paused,possession:possession?possessio
 start(){document.querySelector('.modeCard').click();},
 pass(){doPass(false);},through(){doPass(true);},
 shoot(){charge=.55;doShoot();},
-teleport(x,z){active.position.set(x,0,z);possession=active;P.vel.set(0,0,0);ball.position.set(x+1,.42,z);}};
+teleport(x,z){active.position.set(x,0,z);possession=active;P.vel.set(0,0,0);ball.position.set(x+1,.42,z);},
+selfTest(){return window.__selfTest();},get fixes(){return wd.fixes;},get errors(){return window.__errors;}};
 animate();fitCamera();
 /* 固定横屏：竖屏时整个画面旋转90度填满，不提示不拦截 */
 async function goFullscreen(){
