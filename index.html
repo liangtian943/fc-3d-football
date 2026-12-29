@@ -115,6 +115,8 @@ let camScale=1;
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
 document.querySelector('#game').appendChild(renderer.domElement);
 const stage=document.querySelector('#stage');
 let rotated=false;
@@ -127,18 +129,38 @@ stage.style.transform=rotated?'rotate(90deg)':'none';
 const a=w/h;camera.aspect=a;
 camera.fov=a>=1.7?48:a>=1.35?54:62;camScale=a>=1.7?1:a>=1.35?1.14:1.32;
 camera.updateProjectionMatrix();renderer.setSize(w,h);}
-scene.add(new THREE.HemisphereLight(0xdfeaff,0x1d4a2a,1.9));
-const sun=new THREE.DirectionalLight(0xffffff,2.5);sun.position.set(-25,65,35);sun.castShadow=true;
+scene.add(new THREE.HemisphereLight(0xcfe0ff,0x1d4a2a,1.15));
+const sun=new THREE.DirectionalLight(0xfff2dd,2.9);sun.position.set(-32,68,38);sun.castShadow=true;
 sun.shadow.camera.left=-62;sun.shadow.camera.right=62;sun.shadow.camera.top=48;sun.shadow.camera.bottom=-48;
+sun.shadow.camera.near=20;sun.shadow.camera.far=170;
+sun.shadow.bias=-0.0004;sun.shadow.normalBias=.03;sun.shadow.radius=4;
 sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+/* 对侧补光（无影）+ 两侧泛光灯，夜场层次 */
+const fill=new THREE.DirectionalLight(0xbfd4ff,.55);fill.position.set(45,40,-50);scene.add(fill);
+for(let s of[-1,1]){const spot=new THREE.SpotLight(0xfff6e0,900,190,.62,.55,1.6);
+spot.position.set(s*52,30,s*40);spot.target.position.set(0,0,0);
+scene.add(spot);scene.add(spot.target);}
 /* 看台（人群贴图）+ 泛光灯 */
 function crowdTexture(){const c=document.createElement('canvas');c.width=1024;c.height=256;const x=c.getContext('2d');
-x.fillStyle='#16233d';x.fillRect(0,0,1024,256);
-const cols=['#e8e8e8','#c9d4e8','#8fa8cc','#e0b48f','#b84a4a','#4a6ab8','#f2d06b','#5a8a6a'];
-for(let i=0;i<9000;i++){x.fillStyle=cols[(Math.random()*cols.length)|0];
-x.fillRect(Math.random()*1024,Math.random()*256,3,4);}
-x.fillStyle='#ffffff22';for(let r=0;r<8;r++)x.fillRect(0,r*32,1024,2);
-return new THREE.CanvasTexture(c);}
+const grad=x.createLinearGradient(0,0,0,256);grad.addColorStop(0,'#0d1830');grad.addColorStop(1,'#22355c');
+x.fillStyle=grad;x.fillRect(0,0,1024,256);
+const cols=['#e8e8e8','#c9d4e8','#8fa8cc','#b84a4a','#4a6ab8','#f2d06b','#5a8a6a','#22262e','#7a4a8a'];
+const skins=['#e8b48c','#c68e69','#8d5a3b','#f0c8a0'];
+/* 一排排观众：身体+头，带过道和横幅，远看像真看台 */
+for(let row=0;row<16;row++){const y=8+row*15.5,sc=.62+row*.045;
+for(let px=2;px<1024;px+=7*sc){if((px>>7)%4===3&&px%128<10)continue; /* 过道 */
+const jx=px+(Math.random()-.5)*2.4,jy=y+(Math.random()-.5)*2;
+x.fillStyle=cols[(Math.random()*cols.length)|0];
+x.fillRect(jx,jy+3.4*sc,4.6*sc,6.4*sc);                       /* 身体 */
+x.fillStyle=skins[(Math.random()*skins.length)|0];
+x.beginPath();x.arc(jx+2.3*sc,jy+1.8*sc,1.9*sc,0,7);x.fill(); /* 头 */
+if(Math.random()<.06){x.fillStyle='#fff';x.fillRect(jx+4*sc,jy-3*sc,1.2,5*sc);}}} /* 挥手/旗 */
+x.fillStyle='rgba(255,255,255,.10)';for(let r=0;r<8;r++)x.fillRect(0,r*32,1024,2);
+for(const [bx,bt,bc] of [[90,'RMA','#f7f7f7'],[430,'EL CLÁSICO','#ffd75e'],[760,'BAR','#a50044']]){
+x.fillStyle='rgba(5,10,26,.85)';x.fillRect(bx,104,190,34);
+x.fillStyle=bc;x.font='900 24px Arial';x.textAlign='center';x.fillText(bt,bx+95,129);}
+const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+t.anisotropy=4;return t;}
 const crowdTex=crowdTexture();
 for(let s of[-1,1]){
 const stand=new THREE.Mesh(new THREE.BoxGeometry(126,15,10),new THREE.MeshStandardMaterial({color:0x1a2a47}));
@@ -156,7 +178,14 @@ for(const [lx,lz] of [[-56,-42],[56,-42],[-56,42],[56,42]]){
 const pole=new THREE.Mesh(new THREE.CylinderGeometry(.25,.35,24,8),new THREE.MeshStandardMaterial({color:0x333c48}));
 pole.position.set(lx,12,lz);scene.add(pole);
 const head=new THREE.Mesh(new THREE.BoxGeometry(4.4,2.2,.5),new THREE.MeshBasicMaterial({color:0xfff6d8}));
-head.position.set(lx,24.5,lz);head.lookAt(0,0,0);scene.add(head);}
+head.position.set(lx,24.5,lz);head.lookAt(0,0,0);scene.add(head);
+const gc=document.createElement('canvas');gc.width=gc.height=128;const gx=gc.getContext('2d');
+const gg=gx.createRadialGradient(64,64,2,64,64,64);
+gg.addColorStop(0,'rgba(255,246,216,.85)');gg.addColorStop(.35,'rgba(255,240,200,.28)');
+gg.addColorStop(1,'rgba(255,240,200,0)');gx.fillStyle=gg;gx.fillRect(0,0,128,128);
+const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(gc),
+transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+glow.scale.set(17,17,1);glow.position.set(lx,24.5,lz);scene.add(glow);}
 /* 广告牌 */
 const adBoards=[];
 (function(){const ads=['FC 3D FOOTBALL','青岛 · 海边','雪慢下来','实况足球','高考加油','EL CLÁSICO'];
@@ -174,25 +203,50 @@ function refreshAds(){const txt=[mode.a.name+' vs '+mode.b.name,'FC 3D FOOTBALL'
 adBoards.forEach((o,i)=>{const bgs=['#071a4d','#0a7a5c','#8f1230','#101418','#7a4a0a','#0b2f8f'];
 o.x.fillStyle=bgs[i%6];o.x.fillRect(0,0,512,64);o.x.fillStyle='#fff';o.x.font='900 30px Arial';
 o.x.textAlign='center';o.x.fillText(txt[i%6],256,43);o.t.needsUpdate=true;});}
-/* 草坪条纹+标线 */
-const grass=new THREE.Mesh(new THREE.PlaneGeometry(114,76),new THREE.MeshStandardMaterial({color:0x1f7a3d}));
+/* 草坪：噪点草叶纹理+条纹（Standard材质接影子）+磨损 */
+function grassTexture(){const c=document.createElement('canvas');c.width=c.height=512;
+const x=c.getContext('2d');x.fillStyle='#2a8a46';x.fillRect(0,0,512,512);
+for(let i=0;i<260;i++){const gx=Math.random()*512,gy=Math.random()*512,r=18+Math.random()*70;
+const g=x.createRadialGradient(gx,gy,0,gx,gy,r);
+g.addColorStop(0,Math.random()<.5?'rgba(20,90,40,.20)':'rgba(90,190,105,.16)');
+g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(gx-r,gy-r,r*2,r*2);}
+const blades=['#1e7038','#35a355','#46b864','#267f42','#5cc476','#185c2e'];
+for(let i=0;i<42000;i++){const bx=Math.random()*512,by=Math.random()*512;
+x.strokeStyle=blades[(Math.random()*blades.length)|0];x.globalAlpha=.5+Math.random()*.5;
+x.beginPath();x.moveTo(bx,by);x.lineTo(bx+(Math.random()-.5)*2.4,by-2-Math.random()*3.4);x.stroke();}
+x.globalAlpha=1;
+const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;
+t.repeat.set(16,11);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
+const grassTex=grassTexture();
+const grass=new THREE.Mesh(new THREE.PlaneGeometry(114,76),
+new THREE.MeshStandardMaterial({map:grassTex,color:0x9fd8ae,roughness:1}));
 grass.rotation.x=-Math.PI/2;grass.receiveShadow=true;scene.add(grass);
 for(let i=0;i<14;i++){const st=new THREE.Mesh(new THREE.PlaneGeometry(114/14,76),
-new THREE.MeshBasicMaterial({color:i%2?0x238544:0x2c9a4e}));
-st.rotation.x=-Math.PI/2;st.position.set(-57+(i+.5)*(114/14),.01,0);scene.add(st);}
-function line(x,z,w,h){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:0xffffff}));
-m.rotation.x=-Math.PI/2;m.position.set(x,.03,z);scene.add(m);}
+new THREE.MeshStandardMaterial({map:grassTex,roughness:1,
+color:i%2?0x86c795:0xb4e6c0,polygonOffset:true,polygonOffsetFactor:-1}));
+st.rotation.x=-Math.PI/2;st.position.set(-57+(i+.5)*(114/14),.012,0);
+st.receiveShadow=true;scene.add(st);}
+/* 中圈/门前磨损露土 */
+for(const [wx,wz,wr] of [[0,0,7],[-47,0,6],[47,0,6],[-42,0,3],[42,0,3]]){
+const wear=new THREE.Mesh(new THREE.CircleGeometry(wr,28),
+new THREE.MeshStandardMaterial({color:0x6a7a3a,roughness:1,transparent:true,opacity:.20,
+polygonOffset:true,polygonOffsetFactor:-2}));
+wear.rotation.x=-Math.PI/2;wear.position.set(wx,.02,wz);wear.scale.set(1,.62,1);
+wear.receiveShadow=true;scene.add(wear);}
+const lineMat=new THREE.MeshStandardMaterial({color:0xf4f7f4,roughness:.9,side:THREE.DoubleSide,
+polygonOffset:true,polygonOffsetFactor:-3});
+function line(x,z,w,h){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),lineMat);
+m.rotation.x=-Math.PI/2;m.position.set(x,.03,z);m.receiveShadow=true;scene.add(m);}
 line(0,0,.14,68);line(0,-34,100,.14);line(0,34,100,.14);line(-50,0,.14,68);line(50,0,.14,68);
 for(let s of[-1,1]){line(s*41,0,.14,30.4);line(s*45.5,-15.2,9,.14);line(s*45.5,15.2,9,.14);
 line(s*46.5,0,.14,14);line(s*48.25,-7,3.5,.14);line(s*48.25,7,3.5,.14);
-const spot=new THREE.Mesh(new THREE.CircleGeometry(.32,16),new THREE.MeshBasicMaterial({color:0xffffff}));
+const spot=new THREE.Mesh(new THREE.CircleGeometry(.32,16),lineMat);
 spot.rotation.x=-Math.PI/2;spot.position.set(s*42,.035,0);scene.add(spot);
-const arc=new THREE.Mesh(new THREE.RingGeometry(8.9,9.05,32,1,0,Math.PI),
-new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
+const arc=new THREE.Mesh(new THREE.RingGeometry(8.9,9.05,32,1,0,Math.PI),lineMat);
 arc.rotation.x=-Math.PI/2;arc.rotation.z=s>0?Math.PI/2:-Math.PI/2;arc.position.set(s*42,.035,0);scene.add(arc);}
-const circle=new THREE.Mesh(new THREE.RingGeometry(8.9,9.05,64),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));
+const circle=new THREE.Mesh(new THREE.RingGeometry(8.9,9.05,64),lineMat);
 circle.rotation.x=-Math.PI/2;circle.position.y=.035;scene.add(circle);
-const cSpot=new THREE.Mesh(new THREE.CircleGeometry(.35,16),new THREE.MeshBasicMaterial({color:0xffffff}));
+const cSpot=new THREE.Mesh(new THREE.CircleGeometry(.35,16),lineMat);
 cSpot.rotation.x=-Math.PI/2;cSpot.position.y=.04;scene.add(cSpot);
 /* 球门+球网 */
 const POSTS=[];
@@ -218,57 +272,94 @@ makeGoal(-51);makeGoal(51);
 const SKINS=[0xc68e69,0x8d5a3b,0xe8b48c,0x6e4530,0xd9a066];
 function stripeTexture(cols){const c=document.createElement('canvas');c.width=128;c.height=128;const x=c.getContext('2d');
 for(let i=0;i<8;i++){x.fillStyle=cols[i%2];x.fillRect(i*16,0,16,128);}
-return new THREE.CanvasTexture(c);}
+for(let i=0;i<26;i++){const fx=Math.random()*128,w=2+Math.random()*7;
+const g=x.createLinearGradient(fx,0,fx+w,0);
+g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.5,'rgba(0,0,0,.22)');
+g.addColorStop(1,'rgba(255,255,255,.10)');x.fillStyle=g;x.fillRect(fx,0,w,128);}
+const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+
+/* 球衣面料：褶皱阴影+织物噪点（灰度，乘上球衣颜色） */
+function fabricTexture(){const c=document.createElement('canvas');c.width=c.height=256;
+const x=c.getContext('2d');x.fillStyle='#e8e8e8';x.fillRect(0,0,256,256);
+for(let i=0;i<46;i++){const fx=Math.random()*256,w=3+Math.random()*13;
+const g=x.createLinearGradient(fx,0,fx+w,0);
+g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.5,'rgba(0,0,0,'+(.10+Math.random()*.16)+')');
+g.addColorStop(1,'rgba(255,255,255,.10)');x.fillStyle=g;
+x.save();x.translate(fx,128);x.rotate((Math.random()-.5)*.35);x.fillRect(-w/2,-160,w,320);x.restore();}
+for(let i=0;i<9000;i++){x.fillStyle=Math.random()<.5?'rgba(0,0,0,.07)':'rgba(255,255,255,.09)';
+x.fillRect(Math.random()*256,Math.random()*256,1.6,1.6);}
+for(let y=0;y<256;y+=3){x.fillStyle='rgba(0,0,0,.045)';x.fillRect(0,y,256,1);}
+const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;
+t.repeat.set(2,2);t.colorSpace=THREE.SRGBColorSpace;return t;}
+const fabricTex=fabricTexture();
 function createPlayer(idx,isGK){
-const g=new THREE.Group();
-const shirtMat=new THREE.MeshStandardMaterial({color:0xffffff});
-const shortsMat=new THREE.MeshStandardMaterial({color:0xffffff});
-const socksMat=new THREE.MeshStandardMaterial({color:0xffffff});
-const skin=new THREE.MeshStandardMaterial({color:SKINS[idx%5]});
-const hairMat=new THREE.MeshStandardMaterial({color:[0x14100c,0x2a1c10,0x0a0a0a,0x3a2a18,0x14100c][idx%5]});
-const sph=(r,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,18,14),m);
-o.position.set(x,y,z);o.castShadow=true;g.add(o);return o;};
-const box=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);
-o.position.set(x,y,z);o.castShadow=true;g.add(o);return o;};
-box(1.08,1.38,.6,shirtMat,0,2.22,0);                 // 躯干
-box(1.02,.5,.56,shortsMat,0,1.42,0);                  // 短裤
-sph(.37,skin,0,3.28,0);                               // 头
-const hair=sph(.385,hairMat,0,3.4,-.05);hair.scale.set(1,.72,1); // 发型
-/* 条纹胸片（巴萨）前后各一，默认隐藏 */
-const stripeMat=new THREE.MeshBasicMaterial({transparent:false});
-const stripeF=new THREE.Mesh(new THREE.PlaneGeometry(1.09,1.39),stripeMat);
-stripeF.position.set(0,2.22,.305);stripeF.visible=false;g.add(stripeF);
-const stripeB=stripeF.clone();stripeB.position.z=-.305;stripeB.rotation.y=Math.PI;stripeB.visible=false;g.add(stripeB);
+const g=new THREE.Group();const body=new THREE.Group();g.add(body);
+const kitMat=()=>new THREE.MeshStandardMaterial({color:0xffffff,map:fabricTex,
+bumpMap:fabricTex,bumpScale:.25,roughness:.88});
+const shirtMat=kitMat(),shortsMat=kitMat(),socksMat=kitMat();
+const skin=new THREE.MeshStandardMaterial({color:SKINS[idx%5],roughness:.62});
+const hairMat=new THREE.MeshStandardMaterial({color:[0x14100c,0x2a1c10,0x0a0a0a,0x3a2a18,0x14100c][idx%5],roughness:.92});
+const add=(parent,o,x,y,z)=>{o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o;};
+/* 躯干：胶囊收腰+肩，接近真人比例（总高约3.6） */
+const torso=add(body,new THREE.Mesh(new THREE.CapsuleGeometry(.44,.78,6,16),shirtMat),0,2.24,0);
+torso.scale.set(1.22,1,.74);
+const shoulders=add(body,new THREE.Mesh(new THREE.CapsuleGeometry(.21,.72,4,12),shirtMat),0,2.78,0);
+shoulders.rotation.z=Math.PI/2;shoulders.scale.set(1,1,.8);
+const hips=add(body,new THREE.Mesh(new THREE.CapsuleGeometry(.4,.3,4,14),shortsMat),0,1.52,0);
+hips.scale.set(1.14,1,.78);
+add(body,new THREE.Mesh(new THREE.CylinderGeometry(.15,.17,.3,10),skin),0,2.98,0); /* 脖子 */
+const head=add(body,new THREE.Mesh(new THREE.SphereGeometry(.315,22,18),skin),0,3.3,0);
+head.scale.set(.92,1.08,.98);
+for(let s of[-1,1]){ /* 眼睛+耳朵 */
+const eye=new THREE.Mesh(new THREE.SphereGeometry(.032,8,6),
+new THREE.MeshStandardMaterial({color:0x16120e,roughness:.35}));
+eye.position.set(s*.105,3.34,.285);body.add(eye);
+add(body,new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),skin),s*.29,3.3,0);}
+const nose=add(body,new THREE.Mesh(new THREE.ConeGeometry(.045,.13,8),skin),0,3.24,.31);
+nose.rotation.x=Math.PI/2.4;
+if(idx%5!==3){const hair=add(body,new THREE.Mesh(new THREE.SphereGeometry(.33,20,14),hairMat),0,3.42,-.045);
+hair.scale.set(.96,.78,1);
+if(idx%5===1){const mohawk=add(body,new THREE.Mesh(new THREE.BoxGeometry(.13,.3,.5),hairMat),0,3.62,-.02);
+mohawk.rotation.x=-.12;}}
+/* 条纹胸片（巴萨）前后各一，默认隐藏，带面料褶皱 */
+const stripeMat=new THREE.MeshStandardMaterial({map:null,bumpMap:fabricTex,bumpScale:.25,roughness:.88});
+const stripeF=new THREE.Mesh(new THREE.PlaneGeometry(1.02,1.3),stripeMat);
+stripeF.position.set(0,2.26,.345);stripeF.visible=false;body.add(stripeF);
+const stripeB=stripeF.clone();stripeB.position.z=-.345;stripeB.rotation.y=Math.PI;stripeB.visible=false;body.add(stripeB);
 /* 背后大号码 */
 const numCv=document.createElement('canvas');numCv.width=numCv.height=128;
 const numTex=new THREE.CanvasTexture(numCv);
-const badge=new THREE.Mesh(new THREE.PlaneGeometry(.72,.9),
+const badge=new THREE.Mesh(new THREE.PlaneGeometry(.68,.85),
 new THREE.MeshBasicMaterial({map:numTex,transparent:true}));
-badge.position.set(0,2.3,-.315);badge.rotation.y=Math.PI;g.add(badge);
-g.userData.legs=[];g.userData.arms=[];
+badge.position.set(0,2.36,-.35);badge.rotation.y=Math.PI;body.add(badge);
+g.userData.legs=[];g.userData.arms=[];g.userData.forearms=[];g.userData.shins=[];
 for(let s of[-1,1]){
-const arm=new THREE.Group();arm.position.set(s*.68,2.8,0);
-const sleeve=new THREE.Mesh(new THREE.CylinderGeometry(.17,.15,.5,10),shirtMat);
-sleeve.position.y=-.22;sleeve.castShadow=true;arm.add(sleeve);
-const fore=new THREE.Mesh(new THREE.CylinderGeometry(.12,.11,.72,10),skin);
-fore.position.y=-.82;fore.castShadow=true;arm.add(fore);
-const hand=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),
-isGK?new THREE.MeshStandardMaterial({color:0xffffff}):skin);
-hand.position.y=-1.24;arm.add(hand);g.add(arm);g.userData.arms.push(arm);
-const leg=new THREE.Group();leg.position.set(s*.27,1.22,0);
-const thigh=new THREE.Mesh(new THREE.CylinderGeometry(.2,.17,.62,10),skin);
-thigh.position.y=-.3;thigh.castShadow=true;leg.add(thigh);
-const shin=new THREE.Mesh(new THREE.CylinderGeometry(.14,.12,.62,10),socksMat);
-shin.position.y=-.92;leg.add(shin);
-const shoe=new THREE.Mesh(new THREE.BoxGeometry(.33,.17,.55),
-new THREE.MeshStandardMaterial({color:idx%2?0xffd75e:0x111318}));
-shoe.position.set(0,-1.28,.13);leg.add(shoe);g.add(leg);g.userData.legs.push(leg);}
+/* 手臂两段：上臂（袖子+皮肤）+肘+前臂+手 */
+const arm=new THREE.Group();arm.position.set(s*.6,2.8,0);arm.rotation.z=s*.10;body.add(arm);
+add(arm,new THREE.Mesh(new THREE.CylinderGeometry(.185,.16,.46,12),shirtMat),0,-.2,0);
+add(arm,new THREE.Mesh(new THREE.CylinderGeometry(.125,.115,.34,10),skin),0,-.56,0);
+const elbow=new THREE.Group();elbow.position.y=-.72;arm.add(elbow);
+add(elbow,new THREE.Mesh(new THREE.CylinderGeometry(.105,.09,.52,10),skin),0,-.26,0);
+add(elbow,new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),
+isGK?new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:.7}):skin),0,-.58,0);
+g.userData.arms.push(arm);g.userData.forearms.push(elbow);
+/* 腿两段：大腿（短裤腿+皮肤）+膝+小腿球袜+球鞋 */
+const leg=new THREE.Group();leg.position.set(s*.25,1.42,0);body.add(leg);
+add(leg,new THREE.Mesh(new THREE.CylinderGeometry(.235,.205,.44,12),shortsMat),0,-.2,0);
+add(leg,new THREE.Mesh(new THREE.CylinderGeometry(.175,.145,.4,12),skin),0,-.58,0);
+const knee=new THREE.Group();knee.position.y=-.78;leg.add(knee);
+add(knee,new THREE.Mesh(new THREE.CylinderGeometry(.135,.105,.56,12),socksMat),0,-.28,0);
+const shoe=add(knee,new THREE.Mesh(new THREE.BoxGeometry(.27,.15,.52),
+new THREE.MeshStandardMaterial({color:idx%2?0xffd75e:0x14161c,roughness:.45})),0,-.6,.11);
+shoe.rotation.x=-.06;
+g.userData.legs.push(leg);g.userData.shins.push(knee);}
 /* 名牌小字 */
 const nameCv=document.createElement('canvas');nameCv.width=256;nameCv.height=52;
 const nameTex=new THREE.CanvasTexture(nameCv);
 const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:nameTex,transparent:true,depthTest:false}));
-sp.scale.set(3.4,.69,1);sp.position.y=4.25;g.add(sp);
+sp.scale.set(3.2,.65,1);sp.position.y=4.12;g.add(sp);
 Object.assign(g.userData,{anim:Math.random()*6,stamina:1,home:new THREE.Vector3(),role:'mid',
+body,movingAt:0,runNorm:0,phase:Math.random()*6,
 shirtMat,shortsMat,socksMat,stripeMat,stripeF,stripeB,numCv,numTex,nameCv,nameTex,isGK,name:''});
 return g;}
 const blue=[],red=[]; // blue=我方(左→右攻) red=对方
@@ -288,7 +379,7 @@ x.clearRect(0,0,128,128);x.fillStyle=color;x.font='900 88px Arial';x.textAlign='
 x.fillText(num,64,98);p.userData.numTex.needsUpdate=true;}
 function applyKit(team,cfg,tagBg){
 team.forEach((p,i)=>{const u=p.userData;
-u.shirtMat.map=null;u.shirtMat.color.set(u.isGK?cfg.gk:cfg.shirt);u.shirtMat.needsUpdate=true;
+u.shirtMat.color.set(u.isGK?cfg.gk:cfg.shirt);
 u.shortsMat.color.set(u.isGK?0x15181d:cfg.shorts);
 u.socksMat.color.set(u.isGK?cfg.gk:cfg.socks);
 const showStripe=Array.isArray(cfg.stripe)&&cfg.stripe.length>0&&!u.isGK;
@@ -316,15 +407,26 @@ new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:tr
 passRing.rotation.x=-Math.PI/2;passRing.position.y=.05;passRing.visible=false;scene.add(passRing);
 const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(),6,0xffd75e,1.6,.8);
 arrow.visible=false;scene.add(arrow);
-/* 球 */
-const bcv=document.createElement('canvas');bcv.width=256;bcv.height=128;const bx=bcv.getContext('2d');
-bx.fillStyle='#fff';bx.fillRect(0,0,256,128);bx.fillStyle='#111';
-for(let i=0;i<14;i++){bx.beginPath();bx.arc((i*67)%256,(i*43)%128,13,0,7);bx.fill();}
-const ball=new THREE.Mesh(new THREE.SphereGeometry(.55,28,20),
-new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(bcv),roughness:.45}));
+/* 球：五边形贴图+缝线，滚动时真旋转 */
+const bcv=document.createElement('canvas');bcv.width=512;bcv.height=256;const bx=bcv.getContext('2d');
+bx.fillStyle='#f6f6f4';bx.fillRect(0,0,512,256);
+const pent=(cx,cy,r,rot)=>{bx.beginPath();
+for(let i=0;i<5;i++){const a=rot+i*Math.PI*2/5;
+const px=cx+Math.cos(a)*r,py=cy+Math.sin(a)*r;i?bx.lineTo(px,py):bx.moveTo(px,py);}
+bx.closePath();bx.fill();};
+bx.fillStyle='#15171c';
+for(let row=0;row<4;row++)for(let col=0;col<8;col++)
+pent(col*64+(row%2?32:0),row*64+32,17,row*.7+col*.35);
+bx.strokeStyle='rgba(20,22,28,.4)';bx.lineWidth=2;
+for(let i=0;i<=8;i++){bx.beginPath();bx.moveTo(i*64,0);bx.lineTo(i*64,256);bx.stroke();}
+for(let i=0;i<=4;i++){bx.beginPath();bx.moveTo(0,i*64);bx.lineTo(512,i*64);bx.stroke();}
+const ballTex=new THREE.CanvasTexture(bcv);ballTex.colorSpace=THREE.SRGBColorSpace;
+ballTex.anisotropy=4;
+const ball=new THREE.Mesh(new THREE.SphereGeometry(.42,32,24),
+new THREE.MeshStandardMaterial({map:ballTex,roughness:.38}));
 ball.castShadow=true;scene.add(ball);
 /* ================= 状态/物理 ================= */
-const P={vel:new THREE.Vector3(),spin:new THREE.Vector3(),r:.55};
+const P={vel:new THREE.Vector3(),spin:new THREE.Vector3(),r:.42};
 const GRAV=22,REST=.62,ROLL=2.6,AIR=.12,MAGNUS=.012;
 let active=blue[4],possession=blue[4],score=[0,0],seconds=0,half=1;
 let paused=true,over=false,started=false,camMode=0,charge=0,charging=false,sprinting=false;
@@ -344,9 +446,29 @@ while(dr>Math.PI)dr-=2*Math.PI;while(dr<-Math.PI)dr+=2*Math.PI;
 p.rotation.y+=dr*Math.min(1,dt*12);
 p.position.x=THREE.MathUtils.clamp(p.position.x,-49.5,49.5);
 p.position.z=THREE.MathUtils.clamp(p.position.z,-33.5,33.5);
-p.userData.anim+=dt*speed*1.15;
-p.userData.legs.forEach((l,i)=>l.rotation.x=Math.sin(p.userData.anim+i*Math.PI)*.62);
-p.userData.arms.forEach((a,i)=>a.rotation.x=Math.sin(p.userData.anim+(i?0:Math.PI))*.52);}
+const u=p.userData;u.movingAt=performance.now();
+u.runNorm=Math.min(1,speed/11);
+u.phase+=dt*(4.2+speed*1.05); /* 步频随速度 */
+const amp=.38+u.runNorm*.5,ph=u.phase;
+u.legs.forEach((l,i)=>{const s=Math.sin(ph+i*Math.PI);
+l.rotation.x=s*amp;                                   /* 抬腿/后蹬 */
+u.shins[i].rotation.x=.18+Math.max(0,-Math.cos(ph+i*Math.PI))*(.55+u.runNorm*.85);}); /* 膝弯曲 */
+u.arms.forEach((a,i)=>{a.rotation.x=Math.sin(ph+(i?0:Math.PI))*(.3+u.runNorm*.45); /* 摆臂与腿反相 */
+u.forearms[i].rotation.x=-.55-u.runNorm*.5+Math.sin(ph+(i?0:Math.PI))*.22;});     /* 肘弯曲 */
+u.body.position.y=Math.abs(Math.sin(ph))*(.05+u.runNorm*.13);  /* 跑动起伏 */
+u.body.rotation.x=.06+u.runNorm*.17;                            /* 前倾 */
+u.body.rotation.z=Math.sin(ph)*.045;                            /* 左右摆 */
+u.body.rotation.y=Math.sin(ph)*.09;}                            /* 肩髋扭转 */
+/* 待机：呼吸起伏+四肢回正（不碰门将扑救/庆祝的rotation.z） */
+function updateBodies(){
+const now=performance.now();
+for(const p of[...blue,...red]){const u=p.userData;
+if(now-u.movingAt<140)continue;
+u.runNorm*=.9;
+u.legs.forEach((l,i)=>{l.rotation.x*=.88;u.shins[i].rotation.x*=.88;});
+u.arms.forEach((a,i)=>{a.rotation.x*=.88;u.forearms[i].rotation.x+=(-.28-u.forearms[i].rotation.x)*.12;});
+u.body.position.y=Math.sin(now*.0016+u.anim)*.022;
+u.body.rotation.x*=.9;u.body.rotation.z=Math.sin(now*.0011+u.anim)*.014;u.body.rotation.y*=.9;}}
 function faceBall(p,dt){const d=ball.position.clone().sub(p.position);
 const tr=Math.atan2(d.x,d.z);let dr=tr-p.rotation.y;
 while(dr>Math.PI)dr-=2*Math.PI;while(dr<-Math.PI)dr+=2*Math.PI;
@@ -559,10 +681,14 @@ const dir=t.position.clone().sub(ball.position);dir.normalize();
 kickBall(dir,15,4.5,0);hint('门将大脚开球');}},700);}}
 /* ================= 真实物理 ================= */
 function ballPhysics(dt){
-if(possession){const p=possession;
-ball.position.set(p.position.x+Math.sin(p.rotation.y)*1.35,P.r,
-p.position.z+Math.cos(p.rotation.y)*1.35);
-ball.rotation.x+=dt*6;P.vel.set(0,0,0);return;}
+if(possession){const p=possession,u=p.userData;
+const touch=1.02+Math.sin(u.phase)*.16*u.runNorm; /* 带球一脚一触 */
+ball.position.set(p.position.x+Math.sin(p.rotation.y)*touch,
+P.r+Math.abs(Math.sin(u.phase))*.05*u.runNorm,
+p.position.z+Math.cos(p.rotation.y)*touch);
+const ax=new THREE.Vector3(Math.cos(p.rotation.y),0,-Math.sin(p.rotation.y));
+ball.rotateOnWorldAxis(ax,dt*(2+u.runNorm*13));
+P.vel.set(0,0,0);return;}
 P.vel.addScaledVector(new THREE.Vector3().crossVectors(P.spin,P.vel).multiplyScalar(MAGNUS),dt);
 P.vel.y-=GRAV*dt;P.vel.multiplyScalar(Math.max(0,1-AIR*dt));
 ball.position.addScaledVector(P.vel,dt);
@@ -570,7 +696,9 @@ if(ball.position.y<P.r){ball.position.y=P.r;
 if(P.vel.y<-2.2){P.vel.y=-P.vel.y*REST;P.vel.x*=.82;P.vel.z*=.82;}
 else{P.vel.y=0;const sp=Math.hypot(P.vel.x,P.vel.z);
 if(sp>0){const ns=Math.max(0,sp-ROLL*dt);P.vel.x*=ns/sp;P.vel.z*=ns/sp;}}}
-ball.rotation.x+=P.vel.z*dt/P.r;ball.rotation.z-=P.vel.x*dt/P.r;
+const spXZ=Math.hypot(P.vel.x,P.vel.z);
+if(spXZ>.01){const ax=new THREE.Vector3(P.vel.z/spXZ,0,-P.vel.x/spXZ);
+ball.rotateOnWorldAxis(ax,spXZ*dt/P.r);} /* 沿滚动轴真旋转 */
 for(const post of POSTS){const d=ball.position.clone().sub(post);d.y=0;
 if(d.length()<P.r+.18&&ball.position.y<4.6){d.normalize();
 const vn=P.vel.x*d.x+P.vel.z*d.z;
@@ -668,7 +796,14 @@ else if(camMode===1){
 desired=active.position.clone().add(new THREE.Vector3(-14*camScale,11*camScale,14*camScale));
 look=active.position;}
 else{desired=new THREE.Vector3(0,92*camScale,.01);look=new THREE.Vector3(0,0,0);}
-camera.position.lerp(desired,celebrating>0?.045:.07);camera.lookAt(look);
+camera.position.lerp(desired,celebrating>0?.045:.07);
+updateBodies();
+/* 转播镜头微晃：手持呼吸感，俯视时减弱 */
+const tNow=performance.now()*.001,shake=camMode===2?.015:.055;
+camera.position.x+=Math.sin(tNow*1.7)*shake+Math.sin(tNow*4.3)*shake*.35;
+camera.position.y+=Math.sin(tNow*2.3+1.4)*shake*.7;
+look.x+=Math.sin(tNow*1.3+.6)*shake*1.6;look.y+=Math.sin(tNow*1.9)*shake*.5;
+camera.lookAt(look);
 renderer.render(scene,camera);}
 animate();fitCamera();
 /* 固定横屏：竖屏时整个画面旋转90度填满，不提示不拦截 */
