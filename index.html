@@ -527,7 +527,7 @@ let paused=true,over=false,started=false,camMode=0,charge=0,charging=false,sprin
 let diff=1,celebrating=0,aiTimer=0,passTarget=null,lastScorer=0,celebrant=null,celeJump=0;
 const DIFF=[{ai:.55,press:5.2,gk:.32,err:.5},{ai:.4,press:6.2,gk:.5,err:.3},{ai:.28,press:7.2,gk:.68,err:.16}];
 const HALF_LEN=90,joy={x:0,y:0,tx:0,ty:0},keys={};
-let shootMode='',passKind='',passStart=0,pressing=false,lastSprintTap=0,skillUntil=0;
+let shootMode='',passKind='',passStart=0,pressing=false,lastSprintTap=0,skillUntil=0,lastKicker=null,kickAt=0;
 const clockT=new THREE.Clock(),hintEl=document.querySelector('#hint');let hintTimer=0;
 function hint(t,sec=2.5){hintEl.textContent=t;hintTimer=sec;}
 const closest=(team,t,skipGK)=>team.filter(p=>!(skipGK&&p.userData.role==='gk'))
@@ -585,8 +585,9 @@ const tr=Math.atan2(d.x,d.z);let dr=tr-p.rotation.y;
 while(dr>Math.PI)dr-=2*Math.PI;while(dr<-Math.PI)dr+=2*Math.PI;
 p.rotation.y+=dr*Math.min(1,dt*8);}
 function kickBall(dir,power,lift,curve){if(possession)setPlayerAction(possession,'kick');
+lastKicker=possession;kickAt=performance.now();
 P.vel.copy(dir).multiplyScalar(power);
-P.vel.y=lift;P.spin.set(0,curve||0,0);possession=null;passTarget=null;}
+P.vel.y=lift;P.spin.set(0,curve||0,0);possession=null;}
 function pickPassTarget(through,far){
 const mates=blue.filter(p=>p!==possession&&p.userData.role!=='gk');
 const aim=new THREE.Vector3(joy.x||1,0,joy.y).normalize();
@@ -598,23 +599,23 @@ return{p,s:ang*.45+space*.35+distScore*.2+(through?p.position.x*.004:0)};})
 .sort((a,b)=>b.s-a.s)[0].p;}
 function doPass(through,far,lob){
 if(!possession||!blue.includes(possession))return;
-const t=pickPassTarget(through,far||lob);passTarget=t;
+const t=pickPassTarget(through,far||lob);
 const dest=t.position.clone();dest.x+=through?7:1.2;if(t.userData.vel)dest.addScaledVector(t.userData.vel,.35);
 if(lob&&ball.position.x>24)dest.set(44,0,0);
 const dir=dest.sub(ball.position),dist=dir.length();dir.normalize();
-kickBall(dir,Math.min(21,7+dist*(through?.85:.62)),lob?6.5:through?1.2:.2,0);
+kickBall(dir,Math.min(21,7+dist*(through?.85:.62)),lob?6.5:through?1.2:.2,0);passTarget=t;
 hint(lob?'传中/高吊！':through?'直塞！前插接应':far?'长传找远端':'短传近队友');}
 function updatePower(){document.querySelector('#powerWrap').style.display=charging?'block':'none';
 document.querySelector('#powerBar').style.width=(charge*100)+'%';}
 function doShoot(){
 if(!possession||!blue.includes(possession))return;
-const aimZ=THREE.MathUtils.clamp(joy.y*7,-4.4,4.4)+(Math.random()-.5)*(charge>.85?3.2:.8);
+const aimZ=THREE.MathUtils.clamp(joy.y*6.2+(joy.x<-.4?-Math.sign(ball.position.z||1)*1.2:0),-4.55,4.55)+(Math.random()-.5)*(charge>.85?2.4:.5);
 const dir=new THREE.Vector3(51,0,aimZ).sub(ball.position);dir.y=0;dir.normalize();
 let power=13+charge*13,lift=2.2+charge*5.5,curve=-joy.y*charge*26;
 if(shootMode==='chip'){power*=.72;lift=8.5+charge*3;}
 if(shootMode==='curl'){curve=(joy.y!==0?-Math.sign(joy.y):1)*(22+charge*30);lift=3+charge*3.5;}
 kickBall(dir,power,lift,curve);
-hint(shootMode==='chip'?'挑射！':shootMode==='curl'?'弧线射门！':charge>.8?'大力抽射！':'射门！');
+hint(shootMode==='chip'?'挑射！':shootMode==='curl'?'弧线射门！':Math.abs(aimZ)>3?(aimZ>0?'打远角！':'打近角！'):charge>.8?'大力抽射！':'射门！');
 charge=0;charging=false;shootMode='';updatePower();}
 function action(type){
 if(paused||over||celebrating>0)return;
@@ -649,7 +650,8 @@ lastSprintTap=startT;return;}
 if(a==='shoot'){if(possession&&red.includes(possession)){action('tackle');return;}
 if(possession&&blue.includes(possession)){charging=true;charge=0;shootMode='';updatePower();}return;}
 if(a==='pass'&&possession&&red.includes(possession)){action('switch');return;}
-if(a==='pass'||a==='through'){passKind=a;passStart=startT;showPassArrow(a,false);}});
+if(a==='pass'||a==='through'){passKind=a;passStart=startT;showPassArrow(a,false);
+setTimeout(()=>{if(passKind===a){doPass(a==='through',true,false);passKind='';arrow.visible=false;passRing.visible=false;}},500);}});
 btn.addEventListener('pointermove',e=>{
 if(a==='shoot'&&charging){const dy=localDy(e);
 shootMode=dy<-42?'chip':dy>42?'curl':'';if(shootMode)hint(shootMode==='chip'?'上滑 · 挑射':'下滑 · 弧线射门');}
@@ -745,6 +747,7 @@ function aiTeam(dt){const D=DIFF[diff];aiTimer-=dt;
 const redHas=possession&&red.includes(possession),blueHas=possession&&blue.includes(possession);
 blue.forEach(p=>{if(p===active||p.userData.role==='gk')return;
 let tx=p.userData.home.x+(blueHas?14:4),tz=p.userData.home.z;
+if(p===passTarget&&!possession){tx=ball.position.x;tz=ball.position.z;} /* 接球人迎球 */
 if(p.userData.role==='fwd'){tx=Math.min(42,ball.position.x+16);tz=ball.position.z*.5;}
 if(p.userData.role==='mid'){tx=ball.position.x*.55;tz=ball.position.z*.7+8;}
 if(p.userData.role==='def')tx=Math.max(-42,ball.position.x*.4-12);
@@ -824,9 +827,9 @@ if(vn<0){P.vel.x-=1.75*vn*d.x;P.vel.z-=1.75*vn*d.z;hint('打在门柱上！');}}
 for(const gx of[-51,51])if(Math.abs(ball.position.x-gx)<P.r+.18&&
 Math.abs(ball.position.z)<5.2&&Math.abs(ball.position.y-4.4)<P.r+.18&&P.vel.y>0){
 P.vel.y*=-.6;hint('横梁！');}
-for(const p of[...blue,...red]){const d=ball.position.clone().sub(p.position);d.y=0;
+for(const p of[...blue,...red]){if(p===lastKicker&&performance.now()-kickAt<450)continue;const d=ball.position.clone().sub(p.position);d.y=0;
 if(d.length()<P.r+.75&&ball.position.y<3.4){
-if(P.vel.length()<8.5){possession=p;
+if(P.vel.length()<8.5||(p===passTarget&&P.vel.length()<15)){possession=p;passTarget=null;
 if(blue.includes(p)&&p.userData.role!=='gk')active=p;
 if(p===passTarget)hint('接球成功');}
 else{d.normalize();const vn=P.vel.x*d.x+P.vel.z*d.z;
@@ -876,7 +879,14 @@ else{
 seconds+=dt;
 if(seconds>=HALF_LEN){if(half===1){half=2;seconds=0;hint('下半场开始！',3);resetPositions(1);}
 else{over=true;togglePause(true);}}
-if(charging){charge=Math.min(1,charge+dt/.8);updatePower();if(charge>=1)doShoot();}
+if(charging){charge=Math.min(1,charge+dt/.8);updatePower();
+const az=THREE.MathUtils.clamp(joy.y*6.2,-4.55,4.55);
+const ad=new THREE.Vector3(51,0,az).sub(ball.position);ad.y=0;
+arrow.position.copy(ball.position).setY(.5);arrow.setDirection(ad.clone().normalize());
+arrow.setLength(Math.min(ad.length(),16+charge*10),2,.9);arrow.visible=true;
+passRing.position.set(51,.05,az);passRing.visible=true;
+hint(Math.abs(az)>3?(az>0?'瞄远角':'瞄近角'):'瞄球门中路',.2);
+if(charge>=1){arrow.visible=false;passRing.visible=false;doShoot();}}
 const _damp=1-Math.exp(-35*dt);joy.x+=(joy.tx-joy.x)*_damp;joy.y+=(joy.ty-joy.y)*_damp;
 let dx=joy.x+(keys.d?1:0)-(keys.a?1:0),dz=joy.y+(keys.s?1:0)-(keys.w?1:0);
 const st=active.userData,canSprint=sprinting&&st.stamina>.02&&(dx||dz);
@@ -924,6 +934,11 @@ camera.position.y+=Math.sin(tNow*2.3+1.4)*shake*.7;
 look.x+=Math.sin(tNow*1.3+.6)*shake*1.6;look.y+=Math.sin(tNow*1.9)*shake*.5;
 camera.lookAt(look);
 renderer.render(scene,camera);}
+window.__game={get state(){return{started,paused,possession:possession?possession.userData.name:null,active:active.userData.name,score:[...score],ball:[+ball.position.x.toFixed(1),+ball.position.z.toFixed(1)],vel:+P.vel.length().toFixed(1)};},
+start(){document.querySelector('.modeCard').click();},
+pass(){doPass(false);},through(){doPass(true);},
+shoot(){charge=.55;doShoot();},
+teleport(x,z){active.position.set(x,0,z);possession=active;P.vel.set(0,0,0);ball.position.set(x+1,.42,z);}};
 animate();fitCamera();
 /* 固定横屏：竖屏时整个画面旋转90度填满，不提示不拦截 */
 async function goFullscreen(){
