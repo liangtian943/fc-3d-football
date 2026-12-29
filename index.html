@@ -65,7 +65,7 @@ canvas.confetti{position:absolute;inset:0;z-index:8;pointer-events:none}
 <div id="comp">国家德比 · EL CLÁSICO</div>
 <div id="live"><b>●</b> LIVE</div>
 <div id="hint">选模式开球 · 防守时 传球=换人 射门=铲球</div>
-<div id="topBtns"><button id="fsBtn">全屏</button><button id="cameraBtn">视角</button><button id="pauseBtn">暂停</button></div>
+<div id="topBtns"><button id="dayNightBtn">☀ 白天</button><button id="fsBtn">全屏</button><button id="cameraBtn">视角</button><button id="pauseBtn">暂停</button></div>
 <div id="stamina"><div id="staminaBar"></div></div>
 <div id="powerWrap"><div id="powerBar"></div></div>
 <div id="joystick"><div id="stick"></div></div>
@@ -129,63 +129,145 @@ stage.style.transform=rotated?'rotate(90deg)':'none';
 const a=w/h;camera.aspect=a;
 camera.fov=a>=1.7?48:a>=1.35?54:62;camScale=a>=1.7?1:a>=1.35?1.14:1.32;
 camera.updateProjectionMatrix();renderer.setSize(w,h);}
-scene.add(new THREE.HemisphereLight(0xcfe0ff,0x1d4a2a,1.15));
+const hemi=new THREE.HemisphereLight(0xcfe0ff,0x1d4a2a,1.15);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff2dd,2.9);sun.position.set(-32,68,38);sun.castShadow=true;
 sun.shadow.camera.left=-62;sun.shadow.camera.right=62;sun.shadow.camera.top=48;sun.shadow.camera.bottom=-48;
 sun.shadow.camera.near=20;sun.shadow.camera.far=170;
 sun.shadow.bias=-0.0004;sun.shadow.normalBias=.03;sun.shadow.radius=4;
 sun.shadow.mapSize.set(2048,2048);scene.add(sun);
-/* 对侧补光（无影）+ 两侧泛光灯，夜场层次 */
 const fill=new THREE.DirectionalLight(0xbfd4ff,.55);fill.position.set(45,40,-50);scene.add(fill);
-for(let s of[-1,1]){const spot=new THREE.SpotLight(0xfff6e0,900,190,.62,.55,1.6);
-spot.position.set(s*52,30,s*40);spot.target.position.set(0,0,0);
-scene.add(spot);scene.add(spot.target);}
-/* 看台（人群贴图）+ 泛光灯 */
+/* ===== 世界杯球场：环形多层看台+座椅+顶棚钢架+LED+大屏幕 ===== */
+const stadiumSpots=[],floodGlows=[],screenBoards=[];
+for(const [lx,lz] of [[-58,-44],[58,-44],[-58,44],[58,44]]){
+const spot=new THREE.SpotLight(0xfff6e0,650,210,.66,.55,1.5);
+spot.position.set(lx,29,lz);spot.target.position.set(0,0,0);
+scene.add(spot);scene.add(spot.target);stadiumSpots.push(spot);}
+/* 球场外混凝土围裙 */
+const apron=new THREE.Mesh(new THREE.PlaneGeometry(190,150),
+new THREE.MeshStandardMaterial({color:0x24313d,roughness:.95}));
+apron.rotation.x=-Math.PI/2;apron.position.y=-.06;apron.receiveShadow=true;scene.add(apron);
 function crowdTexture(){const c=document.createElement('canvas');c.width=1024;c.height=256;const x=c.getContext('2d');
 const grad=x.createLinearGradient(0,0,0,256);grad.addColorStop(0,'#0d1830');grad.addColorStop(1,'#22355c');
 x.fillStyle=grad;x.fillRect(0,0,1024,256);
 const cols=['#e8e8e8','#c9d4e8','#8fa8cc','#b84a4a','#4a6ab8','#f2d06b','#5a8a6a','#22262e','#7a4a8a'];
 const skins=['#e8b48c','#c68e69','#8d5a3b','#f0c8a0'];
-/* 一排排观众：身体+头，带过道和横幅，远看像真看台 */
 for(let row=0;row<16;row++){const y=8+row*15.5,sc=.62+row*.045;
-for(let px=2;px<1024;px+=7*sc){if((px>>7)%4===3&&px%128<10)continue; /* 过道 */
+for(let px=2;px<1024;px+=7*sc){if((px>>7)%4===3&&px%128<10)continue;
 const jx=px+(Math.random()-.5)*2.4,jy=y+(Math.random()-.5)*2;
 x.fillStyle=cols[(Math.random()*cols.length)|0];
-x.fillRect(jx,jy+3.4*sc,4.6*sc,6.4*sc);                       /* 身体 */
+x.fillRect(jx,jy+3.4*sc,4.6*sc,6.4*sc);
 x.fillStyle=skins[(Math.random()*skins.length)|0];
-x.beginPath();x.arc(jx+2.3*sc,jy+1.8*sc,1.9*sc,0,7);x.fill(); /* 头 */
-if(Math.random()<.06){x.fillStyle='#fff';x.fillRect(jx+4*sc,jy-3*sc,1.2,5*sc);}}} /* 挥手/旗 */
+x.beginPath();x.arc(jx+2.3*sc,jy+1.8*sc,1.9*sc,0,7);x.fill();
+if(Math.random()<.06){x.fillStyle='#fff';x.fillRect(jx+4*sc,jy-3*sc,1.2,5*sc);}}}
 x.fillStyle='rgba(255,255,255,.10)';for(let r=0;r<8;r++)x.fillRect(0,r*32,1024,2);
-for(const [bx,bt,bc] of [[90,'RMA','#f7f7f7'],[430,'EL CLÁSICO','#ffd75e'],[760,'BAR','#a50044']]){
+for(const [bx,bt,bc] of [[90,'RMA','#f7f7f7'],[430,'EL CLÁSICO','#ffd75e'],[760,'BAR','#ff7aa8']]){
 x.fillStyle='rgba(5,10,26,.85)';x.fillRect(bx,104,190,34);
 x.fillStyle=bc;x.font='900 24px Arial';x.textAlign='center';x.fillText(bt,bx+95,129);}
-const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
-t.anisotropy=4;return t;}
+const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
 const crowdTex=crowdTexture();
-for(let s of[-1,1]){
-const stand=new THREE.Mesh(new THREE.BoxGeometry(126,15,10),new THREE.MeshStandardMaterial({color:0x1a2a47}));
-stand.position.set(0,7.5,s*47);scene.add(stand);
-const crowd=new THREE.Mesh(new THREE.PlaneGeometry(124,13),new THREE.MeshBasicMaterial({map:crowdTex}));
-crowd.position.set(0,8,s*41.9);if(s>0)crowd.rotation.y=Math.PI;scene.add(crowd);
-const roof=new THREE.Mesh(new THREE.BoxGeometry(128,.7,13),new THREE.MeshStandardMaterial({color:0x0d1830}));
-roof.position.set(0,15.4,s*47);scene.add(roof);}
-for(let s of[-1,1]){
-const stand=new THREE.Mesh(new THREE.BoxGeometry(10,13,86),new THREE.MeshStandardMaterial({color:0x1a2a47}));
-stand.position.set(s*62,6.5,0);scene.add(stand);
-const crowd=new THREE.Mesh(new THREE.PlaneGeometry(84,11),new THREE.MeshBasicMaterial({map:crowdTex}));
-crowd.position.set(s*56.9,7,0);crowd.rotation.y=s>0?-Math.PI/2:Math.PI/2;scene.add(crowd);}
-for(const [lx,lz] of [[-56,-42],[56,-42],[-56,42],[56,42]]){
-const pole=new THREE.Mesh(new THREE.CylinderGeometry(.25,.35,24,8),new THREE.MeshStandardMaterial({color:0x333c48}));
-pole.position.set(lx,12,lz);scene.add(pole);
-const head=new THREE.Mesh(new THREE.BoxGeometry(4.4,2.2,.5),new THREE.MeshBasicMaterial({color:0xfff6d8}));
-head.position.set(lx,24.5,lz);head.lookAt(0,0,0);scene.add(head);
+function ellipseCurve(rx,rz,y){const pts=[];
+for(let i=0;i<96;i++){const a=i/96*Math.PI*2;
+pts.push(new THREE.Vector3(Math.cos(a)*rx,y,Math.sin(a)*rz));}
+return new THREE.CatmullRomCurve3(pts,true);}
+function stadiumRing(rx,rz,tube,y,mat){const m=new THREE.Mesh(
+new THREE.TubeGeometry(ellipseCurve(rx,rz,y),144,tube,7,true),mat);
+scene.add(m);return m;}
+/* 外墙（椭圆筒） */
+const outerWall=new THREE.Mesh(new THREE.CylinderGeometry(1,1,25,96,1,true),
+new THREE.MeshStandardMaterial({color:0x1d3045,roughness:.85,side:THREE.DoubleSide}));
+outerWall.scale.set(78,1,56);outerWall.position.y=12;scene.add(outerWall);
+/* 五层看台环（原世界杯代码 stadiumRing，适配 100x68 球场） */
+const tierCols=[0x536b82,0x364e66,0x263c54,0x1d3045,0x142538];
+for(let tier=0;tier<5;tier++)
+stadiumRing(65+tier*3.1,45.5+tier*2.2,2.5,6.5+tier*3.6,
+new THREE.MeshStandardMaterial({color:tierCols[tier],roughness:.85}));
+/* 人群带：椭圆筒贴人群贴图，两层 */
+for(const [rx,rz,y,h] of [[62,43,8.5,7.5],[69,48,15.5,7]]){
+const ct=crowdTex.clone();ct.wrapS=THREE.RepeatWrapping;ct.repeat.set(7,1);ct.needsUpdate=true;
+const band=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,96,1,true),
+new THREE.MeshBasicMaterial({map:ct,side:THREE.DoubleSide}));
+band.scale.set(rx,h,rz);band.position.y=y;scene.add(band);}
+/* 座椅：InstancedMesh 一次绘制约2700个，性能不爆 */
+(function(){const rows=16,per=168;
+const seats=new THREE.InstancedMesh(new THREE.BoxGeometry(.78,.52,.72),
+new THREE.MeshStandardMaterial({roughness:.8}),rows*per);
+const dummy=new THREE.Object3D(),col=new THREE.Color();
+const seatCols=[0x174e82,0x216bb0,0xc5cbd0,0xd5a52c,0xa50044,0xf7f7f7];
+let idx=0;
+for(let row=0;row<rows;row++){const rx=63.5+row*.82,rz=44+row*.58,y=5.6+row*.78;
+for(let i=0;i<per;i++){const a=i/per*Math.PI*2;
+dummy.position.set(Math.cos(a)*rx,y,Math.sin(a)*rz);
+dummy.rotation.set(0,-a,0);
+const aisle=(i%42)<2;dummy.scale.setScalar(aisle?.001:1);
+dummy.updateMatrix();seats.setMatrixAt(idx,dummy.matrix);
+seats.setColorAt(idx,col.setHex(seatCols[(i+row*7)%seatCols.length]));idx++;}}
+seats.instanceMatrix.needsUpdate=true;
+if(seats.instanceColor)seats.instanceColor.needsUpdate=true;
+scene.add(seats);})();
+/* LED 灯带双环 */
+const ledMat=new THREE.MeshStandardMaterial({color:0xeff7ff,emissive:0x8dbdff,emissiveIntensity:1.6});
+stadiumRing(71.5,50,.36,20.8,ledMat);
+stadiumRing(74.5,52.8,.3,23.8,ledMat);
+/* 顶棚：四面环形顶，中央开口不挡转播/俯视镜头 */
+const roofMat=new THREE.MeshStandardMaterial({color:0x27394c,metalness:.6,roughness:.42,side:THREE.DoubleSide});
+for(const [w,d,x,z] of [[158,13,0,-50.5],[158,13,0,50.5],[13,88,-72.5,0],[13,88,72.5,0]]){
+const slab=new THREE.Mesh(new THREE.BoxGeometry(w,1.1,d),roofMat);
+slab.position.set(x,27.6,z);scene.add(slab);}
+/* 顶棚钢架：实例化横梁 */
+(function(){const beams=new THREE.InstancedMesh(new THREE.BoxGeometry(.45,.8,13),
+new THREE.MeshStandardMaterial({color:0x71818e,metalness:.7,roughness:.4}),44);
+const dummy=new THREE.Object3D();let idx=0;
+for(let i=0;i<15;i++){const x=-70+i*10;
+for(const z of[-50.5,50.5]){dummy.position.set(x,26.8,z);dummy.rotation.set(0,0,0);
+dummy.updateMatrix();beams.setMatrixAt(idx++,dummy.matrix);}}
+for(let i=0;i<7;i++){const z=-36+i*12;
+for(const x of[-72.5,72.5]){dummy.position.set(x,26.8,z);dummy.rotation.set(0,Math.PI/2,0);
+dummy.updateMatrix();beams.setMatrixAt(idx++,dummy.matrix);}}
+beams.count=idx;beams.instanceMatrix.needsUpdate=true;scene.add(beams);})();
+/* 两端大屏幕（随模式刷新队名） */
+for(const s of[-1,1]){
+const c=document.createElement('canvas');c.width=512;c.height=192;const x=c.getContext('2d');
+const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+screenBoards.push({c,x,t});
+const frame=new THREE.Mesh(new THREE.BoxGeometry(1.2,8.4,22.4),
+new THREE.MeshStandardMaterial({color:0x101820,roughness:.6}));
+frame.position.set(s*68.5,20,0);scene.add(frame);
+const scr=new THREE.Mesh(new THREE.PlaneGeometry(21,7.4),
+new THREE.MeshBasicMaterial({map:t}));
+scr.position.set(s*67.8,20,0);scr.rotation.y=s>0?-Math.PI/2:Math.PI/2;scene.add(scr);
+const pole=new THREE.Mesh(new THREE.CylinderGeometry(.35,.45,16,8),
+new THREE.MeshStandardMaterial({color:0x333c48}));
+pole.position.set(s*68.5,8,0);scene.add(pole);}
+/* 四角泛光灯塔+光晕 */
+for(const [lx,lz] of [[-58,-44],[58,-44],[-58,44],[58,44]]){
+const pole=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,28,8),
+new THREE.MeshStandardMaterial({color:0x333c48}));
+pole.position.set(lx,14,lz);scene.add(pole);
+const head=new THREE.Mesh(new THREE.BoxGeometry(4.6,2.3,.5),
+new THREE.MeshBasicMaterial({color:0xfff6d8}));
+head.position.set(lx,28.6,lz);head.lookAt(0,0,0);scene.add(head);
 const gc=document.createElement('canvas');gc.width=gc.height=128;const gx=gc.getContext('2d');
 const gg=gx.createRadialGradient(64,64,2,64,64,64);
 gg.addColorStop(0,'rgba(255,246,216,.85)');gg.addColorStop(.35,'rgba(255,240,200,.28)');
 gg.addColorStop(1,'rgba(255,240,200,0)');gx.fillStyle=gg;gx.fillRect(0,0,128,128);
 const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(gc),
-transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
-glow.scale.set(17,17,1);glow.position.set(lx,24.5,lz);scene.add(glow);}
+transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.95}));
+glow.scale.set(16,16,1);glow.position.set(lx,28.6,lz);scene.add(glow);floodGlows.push(glow);}
+/* 白天/夜间切换（默认夜间） */
+let isNight=true;
+function setDayNight(night){isNight=night;
+if(night){scene.background.set(0x0a1830);scene.fog.color.set(0x0a1830);
+scene.fog.near=95;scene.fog.far=230;hemi.intensity=1.15;sun.intensity=2.9;
+fill.intensity=.55;renderer.toneMappingExposure=1.12;ledMat.emissiveIntensity=1.6;
+stadiumSpots.forEach(l=>l.intensity=650);
+floodGlows.forEach(g=>g.material.opacity=.95);}
+else{scene.background.set(0x87b9d8);scene.fog.color.set(0x87b9d8);
+scene.fog.near=150;scene.fog.far=340;hemi.intensity=1.7;sun.intensity=3.4;
+fill.intensity=.8;renderer.toneMappingExposure=1.0;ledMat.emissiveIntensity=.35;
+stadiumSpots.forEach(l=>l.intensity=0);
+floodGlows.forEach(g=>g.material.opacity=.06);}
+document.querySelector('#dayNightBtn').textContent=night?'☀ 白天':'🌙 夜间';}
+document.querySelector('#dayNightBtn').onclick=()=>setDayNight(!isNight);
 /* 广告牌 */
 const adBoards=[];
 (function(){const ads=['FC 3D FOOTBALL','青岛 · 海边','雪慢下来','实况足球','高考加油','EL CLÁSICO'];
@@ -202,7 +284,15 @@ b.position.set(s*54.5,.9,-20+i*20);scene.add(b);}})();
 function refreshAds(){const txt=[mode.a.name+' vs '+mode.b.name,'FC 3D FOOTBALL',mode.comp.split('·')[0].trim(),'青岛 · 海边','雪慢下来','高考加油'];
 adBoards.forEach((o,i)=>{const bgs=['#071a4d','#0a7a5c','#8f1230','#101418','#7a4a0a','#0b2f8f'];
 o.x.fillStyle=bgs[i%6];o.x.fillRect(0,0,512,64);o.x.fillStyle='#fff';o.x.font='900 30px Arial';
-o.x.textAlign='center';o.x.fillText(txt[i%6],256,43);o.t.needsUpdate=true;});}
+o.x.textAlign='center';o.x.fillText(txt[i%6],256,43);o.t.needsUpdate=true;});
+screenBoards.forEach(o=>{const g=o.x.createLinearGradient(0,0,0,192);
+g.addColorStop(0,'#071a4d');g.addColorStop(1,'#0b3fa8');o.x.fillStyle=g;o.x.fillRect(0,0,512,192);
+o.x.textAlign='center';o.x.fillStyle='#ffd75e';o.x.font='900 30px Arial';
+o.x.fillText('FIFA WORLD CUP',256,52);
+o.x.fillStyle='#fff';o.x.font='900 54px Arial';
+o.x.fillText(mode.a.abbr+'  vs  '+mode.b.abbr,256,122);
+o.x.font='700 24px Arial';o.x.fillStyle='#cfe3ff';
+o.x.fillText(mode.comp,256,162);o.t.needsUpdate=true;});}
 /* 草坪：噪点草叶纹理+条纹（Standard材质接影子）+磨损 */
 function grassTexture(){const c=document.createElement('canvas');c.width=c.height=512;
 const x=c.getContext('2d');x.fillStyle='#2a8a46';x.fillRect(0,0,512,512);
