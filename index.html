@@ -113,7 +113,7 @@ const scene=new THREE.Scene();scene.background=new THREE.Color(0x0a1830);scene.f
 const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,340);
 let camScale=1;
 const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); /* GPT:帧率 */
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
@@ -134,7 +134,7 @@ const sun=new THREE.DirectionalLight(0xfff2dd,2.9);sun.position.set(-32,68,38);s
 sun.shadow.camera.left=-62;sun.shadow.camera.right=62;sun.shadow.camera.top=48;sun.shadow.camera.bottom=-48;
 sun.shadow.camera.near=20;sun.shadow.camera.far=170;
 sun.shadow.bias=-0.0004;sun.shadow.normalBias=.03;sun.shadow.radius=4;
-sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+sun.shadow.mapSize.set(1024,1024);scene.add(sun);
 const fill=new THREE.DirectionalLight(0xbfd4ff,.55);fill.position.set(45,40,-50);scene.add(fill);
 /* ===== 世界杯球场：环形多层看台+座椅+顶棚钢架+LED+大屏幕 ===== */
 const stadiumSpots=[],floodGlows=[],screenBoards=[];
@@ -526,7 +526,7 @@ let active=blue[4],possession=blue[4],score=[0,0],seconds=0,half=1;
 let paused=true,over=false,started=false,camMode=0,charge=0,charging=false,sprinting=false;
 let diff=1,celebrating=0,aiTimer=0,passTarget=null,lastScorer=0,celebrant=null,celeJump=0;
 const DIFF=[{ai:.55,press:5.2,gk:.32,err:.5},{ai:.4,press:6.2,gk:.5,err:.3},{ai:.28,press:7.2,gk:.68,err:.16}];
-const HALF_LEN=90,joy={x:0,y:0},keys={};
+const HALF_LEN=90,joy={x:0,y:0,tx:0,ty:0},keys={};
 let shootMode='',passKind='',passStart=0,pressing=false,lastSprintTap=0,skillUntil=0;
 const clockT=new THREE.Clock(),hintEl=document.querySelector('#hint');let hintTimer=0;
 function hint(t,sec=2.5){hintEl.textContent=t;hintTimer=sec;}
@@ -534,7 +534,7 @@ const closest=(team,t,skipGK)=>team.filter(p=>!(skipGK&&p.userData.role==='gk'))
 .reduce((a,b)=>a.position.distanceTo(t)<b.position.distanceTo(t)?a:b);
 function movePlayer(p,dx,dz,speed,dt){
 const d=new THREE.Vector3(dx,0,dz);if(d.length()<.05)return;d.normalize();
-p.position.addScaledVector(d,speed*dt);
+p.position.addScaledVector(d,speed*dt);(p.userData.vel=p.userData.vel||new THREE.Vector3()).copy(d).multiplyScalar(speed);
 const tr=Math.atan2(d.x,d.z);let dr=tr-p.rotation.y;
 while(dr>Math.PI)dr-=2*Math.PI;while(dr<-Math.PI)dr+=2*Math.PI;
 p.rotation.y+=dr*Math.min(1,dt*12);
@@ -592,12 +592,14 @@ const mates=blue.filter(p=>p!==possession&&p.userData.role!=='gk');
 const aim=new THREE.Vector3(joy.x||1,0,joy.y).normalize();
 return mates.map(p=>{const to=p.position.clone().sub(ball.position);
 const dist=to.length(),ang=to.clone().normalize().dot(aim);
-return{p,s:ang*2+(far?dist*.06:-dist*.02)+(through?p.position.x*.03:0)};})
+const space=Math.min(10,closest(red,p.position,true).position.distanceTo(p.position))/10;
+const distScore=far?Math.min(1,dist/28):1-Math.min(1,Math.abs(dist-12)/22);
+return{p,s:ang*.45+space*.35+distScore*.2+(through?p.position.x*.004:0)};})
 .sort((a,b)=>b.s-a.s)[0].p;}
 function doPass(through,far,lob){
 if(!possession||!blue.includes(possession))return;
 const t=pickPassTarget(through,far||lob);passTarget=t;
-const dest=t.position.clone();dest.x+=through?7:1.2;
+const dest=t.position.clone();dest.x+=through?7:1.2;if(t.userData.vel)dest.addScaledVector(t.userData.vel,.35);
 if(lob&&ball.position.x>24)dest.set(44,0,0);
 const dir=dest.sub(ball.position),dist=dir.length();dir.normalize();
 kickBall(dir,Math.min(21,7+dist*(through?.85:.62)),lob?6.5:through?1.2:.2,0);
@@ -666,10 +668,12 @@ function joyMove(e){const r=base.getBoundingClientRect();
 let sx=e.clientX-(r.left+r.width/2),sy=e.clientY-(r.top+r.height/2);
 let x=rotated?sy:sx,y=rotated?-sx:sy;
 const max=r.width*.34,len=Math.hypot(x,y);if(len>max){x=x/len*max;y=y/len*max;}
-joy.x=x/max;joy.y=y/max;stick.style.transform=`translate(${x}px,${y}px)`;}
+let nx=x/max,ny=y/max;const mag=Math.hypot(nx,ny);
+if(mag<.08){nx=ny=0;}else{const m=Math.min(1,(mag-.08)/.77);const curved=m*m*(3-2*m);nx=nx/mag*curved;ny=ny/mag*curved;}
+joy.tx=nx;joy.ty=ny;stick.style.transform=`translate(${x}px,${y}px)`;}
 base.addEventListener('pointerdown',e=>{dragging=true;base.setPointerCapture(e.pointerId);joyMove(e);});
 base.addEventListener('pointermove',e=>{if(dragging)joyMove(e);});
-const joyRelease=()=>{dragging=false;joy.x=joy.y=0;stick.style.transform='translate(0,0)';};
+const joyRelease=()=>{dragging=false;joy.tx=joy.ty=0;stick.style.transform='translate(0,0)';};
 base.addEventListener('pointerup',joyRelease);base.addEventListener('pointercancel',joyRelease);
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
 if(e.key===' '&&possession&&blue.includes(possession)&&!charging){charging=true;charge=0;updatePower();}
@@ -745,6 +749,7 @@ if(p.userData.role==='fwd'){tx=Math.min(42,ball.position.x+16);tz=ball.position.
 if(p.userData.role==='mid'){tx=ball.position.x*.55;tz=ball.position.z*.7+8;}
 if(p.userData.role==='def')tx=Math.max(-42,ball.position.x*.4-12);
 const d=new THREE.Vector3(tx-p.position.x,0,tz-p.position.z);
+blue.forEach(o=>{if(o!==p){const sd=p.position.distanceTo(o.position);if(sd<4&&sd>.01){d.x+=(p.position.x-o.position.x)/sd*3;d.z+=(p.position.z-o.position.z)/sd*3;}}});
 if(d.length()>2.2)movePlayer(p,d.x,d.z,5.6,dt);else faceBall(p,dt);});
 red.forEach(p=>{if(p.userData.role==='gk')return;
 if(p===possession){
@@ -795,7 +800,7 @@ kickBall(dir,15,4.5,0);hint('门将大脚开球');}},700);}}
 /* ================= 真实物理 ================= */
 function ballPhysics(dt){
 if(possession){const p=possession,u=p.userData;
-const touch=1.02+Math.sin(u.phase)*.16*u.runNorm; /* 带球一脚一触 */
+const touch=(u.runNorm>.85?1.3:1.02)+Math.sin(u.phase)*.16*u.runNorm; /* 带球一脚一触 */
 ball.position.set(p.position.x+Math.sin(p.rotation.y)*touch,
 P.r+Math.abs(Math.sin(u.phase))*.05*u.runNorm,
 p.position.z+Math.cos(p.rotation.y)*touch);
@@ -871,7 +876,8 @@ else{
 seconds+=dt;
 if(seconds>=HALF_LEN){if(half===1){half=2;seconds=0;hint('下半场开始！',3);resetPositions(1);}
 else{over=true;togglePause(true);}}
-if(charging){charge=Math.min(1,charge+dt/1.15);updatePower();if(charge>=1)doShoot();}
+if(charging){charge=Math.min(1,charge+dt/.8);updatePower();if(charge>=1)doShoot();}
+const _damp=1-Math.exp(-35*dt);joy.x+=(joy.tx-joy.x)*_damp;joy.y+=(joy.ty-joy.y)*_damp;
 let dx=joy.x+(keys.d?1:0)-(keys.a?1:0),dz=joy.y+(keys.s?1:0)-(keys.w?1:0);
 const st=active.userData,canSprint=sprinting&&st.stamina>.02&&(dx||dz);
 st.stamina=canSprint?Math.max(0,st.stamina-.17*dt)
@@ -909,7 +915,7 @@ else if(camMode===1){
 desired=active.position.clone().add(new THREE.Vector3(-14*camScale,11*camScale,14*camScale));
 look=active.position;}
 else{desired=new THREE.Vector3(0,92*camScale,.01);look=new THREE.Vector3(0,0,0);}
-camera.position.lerp(desired,celebrating>0?.045:.07);
+camera.position.lerp(desired,1-Math.exp(-(celebrating>0?3:6)*rawDt));
 updateBodies(rawDt);
 /* 转播镜头微晃：手持呼吸感，俯视时减弱 */
 const tNow=performance.now()*.001,shake=camMode===2?.015:.055;
