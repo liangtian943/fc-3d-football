@@ -489,6 +489,21 @@ let lastScorer=0,celebrant=null,celeJump=0;
 document.querySelector('#skipCel').onclick=()=>{if(celebrating>0)celebrating=.01;};
 document.querySelector('#doCel').onclick=()=>{celeJump=1;confetti();hint('庆祝！🎉');};
 resetPositions(0);
+// 小地图雷达（定义与计数器必须在 animate 外，否则每帧重置、永远不绘制）
+let radarTick=0;
+(function(){const rc=document.querySelector('#radar'),rx=rc.getContext('2d');
+window.__drawRadar=()=>{const W=rc.width,H=rc.height;rx.clearRect(0,0,W,H);
+rx.fillStyle='#0a3d1e';rx.fillRect(0,0,W,H);
+rx.strokeStyle='#ffffffcc';rx.lineWidth=1.5;rx.strokeRect(6,6,W-12,H-12);
+rx.beginPath();rx.moveTo(W/2,6);rx.lineTo(W/2,H-6);rx.stroke();
+rx.beginPath();rx.arc(W/2,H/2,13,0,7);rx.stroke();
+rx.strokeRect(6,H/2-18,26,36);rx.strokeRect(W-32,H/2-18,26,36);
+const px=x=>6+(x+51)/102*(W-12),pz=z=>6+(z+34)/68*(H-12);
+blue.forEach(p=>{rx.fillStyle='#4da3ff';rx.beginPath();rx.arc(px(p.position.x),pz(p.position.z),3.4,0,7);rx.fill();});
+red.forEach(p=>{rx.fillStyle='#ff5a5a';rx.beginPath();rx.arc(px(p.position.x),pz(p.position.z),3.4,0,7);rx.fill();});
+rx.strokeStyle='#fff';rx.lineWidth=2;rx.beginPath();rx.arc(px(active.position.x),pz(active.position.z),6,0,7);rx.stroke();
+rx.fillStyle='#fff';rx.beginPath();rx.arc(px(ball.position.x),pz(ball.position.z),2.6,0,7);rx.fill();};})();
+window.__drawRadar(); // 先画一帧，暂停/竖屏时也不空白
 function animate(){requestAnimationFrame(animate);
 const rawDt=Math.min(clockT.getDelta(),.04);
 const dt=celebrating>0?rawDt*.35:rawDt; // 进球慢镜回放感
@@ -529,19 +544,6 @@ possession?'红队控球 · 上抢！':'无球 · 抢第二落点';}
 // 指示圈跟随+呼吸
 ring.position.set(active.position.x,.05,active.position.z);
 const pulse=1+Math.sin(performance.now()*.006)*.08;ring.scale.set(pulse,pulse,1);
-// 小地图雷达
-(function(){const rc=document.querySelector('#radar'),rx=rc.getContext('2d');
-window.__drawRadar=()=>{const W=rc.width,H=rc.height;rx.clearRect(0,0,W,H);
-rx.strokeStyle='#ffffffcc';rx.lineWidth=1.5;rx.strokeRect(6,6,W-12,H-12);
-rx.beginPath();rx.moveTo(W/2,6);rx.lineTo(W/2,H-6);rx.stroke();
-rx.beginPath();rx.arc(W/2,H/2,13,0,7);rx.stroke();
-rx.strokeRect(6,H/2-18,26,36);rx.strokeRect(W-32,H/2-18,26,36);
-const px=x=>6+(x+51)/102*(W-12),pz=z=>6+(z+34)/68*(H-12);
-blue.forEach(p=>{rx.fillStyle='#4da3ff';rx.beginPath();rx.arc(px(p.position.x),pz(p.position.z),3.4,0,7);rx.fill();});
-red.forEach(p=>{rx.fillStyle='#ff5a5a';rx.beginPath();rx.arc(px(p.position.x),pz(p.position.z),3.4,0,7);rx.fill();});
-rx.strokeStyle='#fff';rx.lineWidth=2;rx.beginPath();rx.arc(px(active.position.x),pz(active.position.z),6,0,7);rx.stroke();
-rx.fillStyle='#fff';rx.beginPath();rx.arc(px(ball.position.x),pz(ball.position.z),2.6,0,7);rx.fill();};})();
-let radarTick=0;
 // HUD
 document.querySelector('#score').textContent=score.join(' - ');
 if(++radarTick%3===0)window.__drawRadar();
