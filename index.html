@@ -229,7 +229,7 @@ const hair=sph(.385,hairMat,0,3.4,-.05);hair.scale.set(1,.72,1); // 发型
 const stripeMat=new THREE.MeshBasicMaterial({transparent:false});
 const stripeF=new THREE.Mesh(new THREE.PlaneGeometry(1.09,1.39),stripeMat);
 stripeF.position.set(0,2.22,.305);stripeF.visible=false;g.add(stripeF);
-const stripeB=stripeF.clone();stripeB.position.z=-.305;stripeB.rotation.y=Math.PI;g.add(stripeB);
+const stripeB=stripeF.clone();stripeB.position.z=-.305;stripeB.rotation.y=Math.PI;stripeB.visible=false;g.add(stripeB);
 /* 背后大号码 */
 const numCv=document.createElement('canvas');numCv.width=numCv.height=128;
 const numTex=new THREE.CanvasTexture(numCv);
@@ -279,12 +279,14 @@ x.clearRect(0,0,128,128);x.fillStyle=color;x.font='900 88px Arial';x.textAlign='
 x.fillText(num,64,98);p.userData.numTex.needsUpdate=true;}
 function applyKit(team,cfg,tagBg){
 team.forEach((p,i)=>{const u=p.userData;
-u.shirtMat.color.set(u.isGK?cfg.gk:cfg.shirt);
+u.shirtMat.map=null;u.shirtMat.color.set(u.isGK?cfg.gk:cfg.shirt);u.shirtMat.needsUpdate=true;
 u.shortsMat.color.set(u.isGK?0x15181d:cfg.shorts);
 u.socksMat.color.set(u.isGK?cfg.gk:cfg.socks);
-const showStripe=!!cfg.stripe&&!u.isGK;
-u.stripeF.visible=u.stripeB.visible=showStripe;
-if(showStripe)u.stripeMat.map=stripeTexture(cfg.stripe);
+const showStripe=Array.isArray(cfg.stripe)&&cfg.stripe.length>0&&!u.isGK;
+u.stripeF.visible=showStripe;u.stripeB.visible=showStripe;
+if(showStripe){u.stripeMat.map=stripeTexture(cfg.stripe);}
+else{u.stripeMat.map=null;u.stripeMat.color.set(0xffffff);}
+u.stripeMat.needsUpdate=true;
 drawNumber(p,cfg.nums[i],u.isGK?'#ffffff':cfg.num);
 drawName(p,cfg.names[i],tagBg);});}
 function applyMode(m){mode=m;
